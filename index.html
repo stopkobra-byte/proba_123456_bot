@@ -10,33 +10,26 @@
 
 <style>
 * { box-sizing: border-box; }
-
-html, body {
+html, body, #map, #panorama {
   margin: 0;
   width: 100%;
   height: 100%;
   overflow: hidden;
   font-family: Arial, sans-serif;
-  background: #101820;
 }
-
 #map, #panorama {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
 }
-
-#panorama { display: none; }
+#panorama { display: none; background: #000; }
 
 .panel {
   position: absolute;
+  z-index: 1000;
   bottom: max(18px, env(safe-area-inset-bottom));
   left: 16px;
   right: 16px;
-  z-index: 1000;
 }
-
 #status {
   color: white;
   text-align: center;
@@ -44,53 +37,55 @@ html, body {
   margin-bottom: 10px;
   text-shadow: 0 1px 5px black;
 }
-
 button {
+  border: 0;
+  border-radius: 15px;
+  font-weight: bold;
+  box-shadow: 0 3px 12px #0005;
+}
+#open {
   width: 100%;
   height: 58px;
-  border: 0;
-  border-radius: 17px;
-  font-size: 17px;
-  font-weight: bold;
   background: #182b3d;
   color: white;
-  box-shadow: 0 4px 18px #0006;
+  font-size: 17px;
 }
-
-button:disabled {
-  opacity: .55;
-}
-
+#open:disabled { opacity: .5; }
 #back {
   display: none;
   position: absolute;
   z-index: 2000;
   top: 15px;
   left: 15px;
-  width: auto;
   height: 45px;
   padding: 0 18px;
   background: white;
   color: #17212b;
 }
-
+#rotate {
+  position: absolute;
+  z-index: 1000;
+  top: 15px;
+  right: 15px;
+  width: 48px;
+  height: 48px;
+  background: white;
+  color: #17212b;
+  font-size: 24px;
+}
 </style>
 </head>
 
 <body>
-
 <div id="map"></div>
 <div id="panorama"></div>
 
-<button id="back" onclick="closePanorama()">
-  ← Назад к карте
-</button>
+<button id="rotate" onclick="rotateMap()">⟳</button>
+<button id="back" onclick="closePanorama()">← Назад к карте</button>
 
 <div class="panel" id="panel">
   <div id="status">Загрузка карты...</div>
-  <button id="open" disabled onclick="openPanorama()">
-    ◉ ОТКРЫТЬ ПАНОРАМУ
-  </button>
+  <button id="open" disabled onclick="openPanorama()">◉ ОТКРЫТЬ ПАНОРАМУ</button>
 </div>
 
 <script>
@@ -101,33 +96,37 @@ tg.expand();
 const START = [53.6746, 23.8520];
 
 let map;
-let foundPanorama = null;
 let player = null;
+let foundPanorama = null;
 let timer = null;
 let searchId = 0;
+let rotation = 0;
 
 const button = document.getElementById("open");
 const status = document.getElementById("status");
 
 ymaps.ready(function() {
-
   map = new ymaps.Map("map", {
     center: START,
     zoom: 17,
-    type: "yandex#satellite",
-    controls: ["zoomControl"]
+    type: "yandex#map",
+    controls: ["zoomControl", "typeSelector"]
   });
-
-  map.setType("yandex#satellite");
 
   status.textContent = "Приблизьте нужный перекрёсток";
 
-  map.events.add("boundschange", function() {
-    checkPanoramaSoon();
-  });
-
+  map.events.add("boundschange", checkPanoramaSoon);
   checkPanoramaSoon();
 });
+
+function rotateMap() {
+  rotation = (rotation + 90) % 360;
+  map.setCenter(map.getCenter(), map.getZoom(), {
+    duration: 300
+  });
+  // Вращение карты в API 2.1 не поддерживается.
+  status.textContent = "Повернуть карту можно жестом, если устройство поддерживает его";
+}
 
 function checkPanoramaSoon() {
   clearTimeout(timer);
@@ -140,7 +139,6 @@ function checkPanoramaSoon() {
   }
 
   status.textContent = "Ищем панораму...";
-
   timer = setTimeout(checkPanorama, 700);
 }
 
@@ -154,21 +152,17 @@ function checkPanorama() {
   }
 
   ymaps.panorama.locate(center).then(function(list) {
-
     if (id !== searchId) return;
 
-    if (list && list.length > 0) {
+    if (list && list.length) {
       foundPanorama = list[0];
       button.disabled = false;
-      status.textContent = "Панорама найдена! Можно открывать";
+      status.textContent = "Панорама найдена!";
     } else {
       status.textContent = "Панорама здесь не найдена";
     }
-
-  }, function(error) {
-    if (id !== searchId) return;
-    status.textContent = "Ошибка поиска панорамы";
-    console.log(error);
+  }).catch(function() {
+    if (id === searchId) status.textContent = "Ошибка поиска панорамы";
   });
 }
 
@@ -176,14 +170,12 @@ function openPanorama() {
   if (!foundPanorama) return;
 
   document.getElementById("map").style.display = "none";
-  document.getElementById("panorama").style.display = "block";
+  document.getElementById("rotate").style.display = "none";
   document.getElementById("panel").style.display = "none";
+  document.getElementById("panorama").style.display = "block";
   document.getElementById("back").style.display = "block";
 
-  player = new ymaps.panorama.Player(
-    "panorama",
-    foundPanorama
-  );
+  player = new ymaps.panorama.Player("panorama", foundPanorama);
 
   setTimeout(function() {
     if (player) player.fitToViewport();
@@ -198,6 +190,7 @@ function closePanorama() {
 
   document.getElementById("panorama").style.display = "none";
   document.getElementById("map").style.display = "block";
+  document.getElementById("rotate").style.display = "block";
   document.getElementById("panel").style.display = "block";
   document.getElementById("back").style.display = "none";
 
@@ -205,6 +198,5 @@ function closePanorama() {
   checkPanoramaSoon();
 }
 </script>
-
 </body>
 </html>
