@@ -2,216 +2,209 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GRODNO DRIVE</title>
-<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ГАИ Гродно</title>
+
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://api-maps.yandex.ru/2.1/?apikey=ea6a19a5-98c1-4532-b4d0-826ba9f223ec&lang=ru_RU"></script>
 
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;font-family:Arial,sans-serif}
-#map{position:absolute;inset:0}
-.top{
- position:absolute;z-index:5;top:12px;left:12px;
- background:white;padding:12px 16px;border-radius:10px;
- box-shadow:0 2px 10px #0004;font-weight:bold
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+  background: #101820;
 }
-.status{
- position:absolute;z-index:5;top:58px;left:12px;
- background:white;padding:7px 10px;border-radius:8px;font-size:12px
+
+#map, #panorama {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
-#scheme{
- display:none;position:absolute;z-index:20;inset:0;
- background:#f1f3f5;overflow:auto;padding:14px
+
+#panorama { display: none; }
+
+.panel {
+  position: absolute;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 16px;
+  right: 16px;
+  z-index: 1000;
 }
-.head{display:flex;justify-content:space-between;align-items:center;gap:8px}
-button{
- border:0;border-radius:9px;padding:12px 14px;
- background:#1769d2;color:white;font-size:14px
+
+#status {
+  color: white;
+  text-align: center;
+  font-size: 13px;
+  margin-bottom: 10px;
+  text-shadow: 0 1px 5px black;
 }
-#drawing{
- width:100%;max-height:65vh;background:white;
- border-radius:12px;margin-top:12px
+
+button {
+  width: 100%;
+  height: 58px;
+  border: 0;
+  border-radius: 17px;
+  font-size: 17px;
+  font-weight: bold;
+  background: #182b3d;
+  color: white;
+  box-shadow: 0 4px 18px #0006;
 }
-#laneInfo{
- margin-top:12px;padding:14px;background:white;
- border-radius:10px;min-height:90px
+
+button:disabled {
+  opacity: .55;
 }
-.note{font-size:13px;color:#a15c00}
-.lane{cursor:pointer}
-.popupButton{
- background:#1769d2;color:white;border:0;
- padding:10px;border-radius:7px;width:100%;margin-top:8px
+
+#back {
+  display: none;
+  position: absolute;
+  z-index: 2000;
+  top: 15px;
+  left: 15px;
+  width: auto;
+  height: 45px;
+  padding: 0 18px;
+  background: white;
+  color: #17212b;
 }
+
 </style>
 </head>
 
 <body>
+
 <div id="map"></div>
-<div class="top">GRODNO DRIVE</div>
-<div class="status" id="status">Загрузка карты...</div>
+<div id="panorama"></div>
 
-<div id="scheme">
- <div class="head">
-  <b>Космонавтов — Лидская</b>
-  <button onclick="closeScheme()">Назад к карте</button>
- </div>
+<button id="back" onclick="closePanorama()">
+  ← Назад к карте
+</button>
 
- <p class="note">
-  ЧЕРНОВИК. Стрелки условные. Направления необходимо
-  проверить по реальным знакам и разметке.
- </p>
-
- <svg id="drawing" viewBox="0 0 360 440">
-  <rect width="360" height="440" fill="#e8eee8"/>
-  <rect x="0" y="145" width="360" height="150" fill="#555b60"/>
-  <rect x="105" y="0" width="150" height="440" fill="#555b60"/>
-
-  <path d="M0 220H105 M255 220H360 M180 0V145 M180 295V440"
-   stroke="white" stroke-width="2" stroke-dasharray="10 8"/>
-
-  <path d="M0 195H105 M255 195H360 M0 245H105 M255 245H360
-   M155 0V145 M205 0V145 M155 295V440 M205 295V440"
-   stroke="#ddd" stroke-width="2" stroke-dasharray="9 7"/>
-
-  <text x="180" y="18" text-anchor="middle" font-size="12">Лидская</text>
-  <text x="180" y="430" text-anchor="middle" fill="white" font-size="12">Лидская</text>
-  <text x="12" y="137" font-size="12">Космонавтов</text>
-  <text x="265" y="310" font-size="12">Космонавтов</text>
-
-  <g class="lane" onclick="selectLane(1)">
-   <rect x="108" y="300" width="45" height="135" fill="#16a34a" opacity=".22"/>
-   <path d="M130 410V330 M120 342L130 328L140 342"
-    stroke="#20e35a" stroke-width="5" fill="none"/>
-   <text x="130" y="390" fill="white" font-size="11" text-anchor="middle">1</text>
-  </g>
-
-  <g class="lane" onclick="selectLane(2)">
-   <rect x="155" y="300" width="45" height="135" fill="#eab308" opacity=".22"/>
-   <path d="M178 410V330 M168 342L178 328L188 342"
-    stroke="#ffd400" stroke-width="5" fill="none"/>
-   <text x="178" y="390" fill="white" font-size="11" text-anchor="middle">2</text>
-  </g>
-
-  <g class="lane" onclick="selectLane(3)">
-   <rect x="205" y="300" width="45" height="135" fill="#dc2626" opacity=".22"/>
-   <path d="M228 410V330 M218 342L228 328L238 342"
-    stroke="#ff4545" stroke-width="5" fill="none"/>
-   <text x="228" y="390" fill="white" font-size="11" text-anchor="middle">3</text>
-  </g>
-
-  <text x="180" y="280" text-anchor="middle" fill="white" font-size="12">
-   ПОДЪЕЗД К ПЕРЕКРЁСТКУ
-  </text>
- </svg>
-
- <div id="laneInfo">
-  Нажми на полосу, чтобы посмотреть информацию.
- </div>
+<div class="panel" id="panel">
+  <div id="status">Загрузка карты...</div>
+  <button id="open" disabled onclick="openPanorama()">
+    ◉ ОТКРЫТЬ ПАНОРАМУ
+  </button>
 </div>
 
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-
 <script>
-const statusBox=document.getElementById('status');
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
 
-const map=new maplibregl.Map({
- container:'map',
- style:{
-  version:8,
-  sources:{
-   streets:{
-    type:'raster',
-    tiles:[
-     'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-    ],
-    tileSize:256,
-    maxzoom:19,
-    attribution:'© OpenStreetMap'
-   },
-   satellite:{
-    type:'raster',
-    tiles:[
-     'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-    ],
-    tileSize:256,
-    maxzoom:18,
-    attribution:'Esri World Imagery'
-   }
-  },
-  layers:[
-   {
-    id:'streets',
-    type:'raster',
-    source:'streets',
-    paint:{'raster-fade-duration':0}
-   },
-   {
-    id:'satellite',
-    type:'raster',
-    source:'satellite',
-    paint:{'raster-fade-duration':0}
-   }
-  ]
- },
- center:[23.856,53.674],
- zoom:14,
- minZoom:5,
- maxZoom:21,
- pitch:45,
- bearing:-15,
- maxPitch:60
-});
+const START = [53.6746, 23.8520];
 
-map.addControl(new maplibregl.NavigationControl());
+let map;
+let foundPanorama = null;
+let player = null;
+let timer = null;
+let searchId = 0;
 
-map.on('load',function(){
- statusBox.textContent='Карта загружена';
+const button = document.getElementById("open");
+const status = document.getElementById("status");
 
- const content=document.createElement('div');
- content.innerHTML='<b>Космонавтов — Лидская</b>';
+ymaps.ready(function() {
 
- const openButton=document.createElement('button');
- openButton.className='popupButton';
- openButton.textContent='Открыть схему перекрёстка';
- openButton.onclick=openScheme;
- content.appendChild(openButton);
-
- const popup=new maplibregl.Popup({offset:25})
-  .setDOMContent(content);
-
- const marker=new maplibregl.Marker({color:'#087cff'})
-  .setLngLat([23.856,53.674])
-  .setPopup(popup)
-  .addTo(map);
-
- marker.getElement().addEventListener('click',function(){
-  map.flyTo({
-   center:[23.856,53.674],
-   zoom:18,
-   pitch:45,
-   duration:1200
+  map = new ymaps.Map("map", {
+    center: START,
+    zoom: 17,
+    type: "yandex#satellite",
+    controls: ["zoomControl"]
   });
- });
+
+  map.setType("yandex#satellite");
+
+  status.textContent = "Приблизьте нужный перекрёсток";
+
+  map.events.add("boundschange", function() {
+    checkPanoramaSoon();
+  });
+
+  checkPanoramaSoon();
 });
 
-map.on('error',function(){
- statusBox.textContent='Ошибка загрузки некоторых картографических данных';
-});
+function checkPanoramaSoon() {
+  clearTimeout(timer);
+  foundPanorama = null;
+  button.disabled = true;
 
-function openScheme(){
- document.getElementById('scheme').style.display='block';
+  if (map.getZoom() < 16) {
+    status.textContent = "Приблизьте карту к перекрёстку";
+    return;
+  }
+
+  status.textContent = "Ищем панораму...";
+
+  timer = setTimeout(checkPanorama, 700);
 }
 
-function closeScheme(){
- document.getElementById('scheme').style.display='none';
+function checkPanorama() {
+  const id = ++searchId;
+  const center = map.getCenter();
+
+  if (!ymaps.panorama.isSupported()) {
+    status.textContent = "Панорама не поддерживается";
+    return;
+  }
+
+  ymaps.panorama.locate(center).then(function(list) {
+
+    if (id !== searchId) return;
+
+    if (list && list.length > 0) {
+      foundPanorama = list[0];
+      button.disabled = false;
+      status.textContent = "Панорама найдена! Можно открывать";
+    } else {
+      status.textContent = "Панорама здесь не найдена";
+    }
+
+  }, function(error) {
+    if (id !== searchId) return;
+    status.textContent = "Ошибка поиска панорамы";
+    console.log(error);
+  });
 }
 
-function selectLane(number){
- document.getElementById('laneInfo').innerHTML=
-  '<b>Полоса '+number+'</b><br>'+
-  'Стрелки пока условные. После проверки реальной разметки '+
-  'добавим точные разрешённые и запрещённые направления.';
+function openPanorama() {
+  if (!foundPanorama) return;
+
+  document.getElementById("map").style.display = "none";
+  document.getElementById("panorama").style.display = "block";
+  document.getElementById("panel").style.display = "none";
+  document.getElementById("back").style.display = "block";
+
+  player = new ymaps.panorama.Player(
+    "panorama",
+    foundPanorama
+  );
+
+  setTimeout(function() {
+    if (player) player.fitToViewport();
+  }, 300);
+}
+
+function closePanorama() {
+  if (player) {
+    player.destroy();
+    player = null;
+  }
+
+  document.getElementById("panorama").style.display = "none";
+  document.getElementById("map").style.display = "block";
+  document.getElementById("panel").style.display = "block";
+  document.getElementById("back").style.display = "none";
+
+  map.container.fitToViewport();
+  checkPanoramaSoon();
 }
 </script>
+
 </body>
 </html>
