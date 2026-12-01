@@ -6,6 +6,11 @@
 <title>ГАИ Гродно</title>
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<!-- Яндекс API 3.0 — карта с наклоном -->
+<script src="https://api-maps.yandex.ru/v3/?apikey=ea6a19a5-98c1-4532-b4d0-826ba9f223ec&lang=ru_RU"></script>
+
+<!-- Яндекс API 2.1 — панорамы -->
 <script src="https://api-maps.yandex.ru/2.1/?apikey=ea6a19a5-98c1-4532-b4d0-826ba9f223ec&lang=ru_RU"></script>
 
 <style>
@@ -27,7 +32,32 @@ html, body {
   height: 100%;
 }
 
-#panorama { display: none; }
+#panorama {
+  display: none;
+  background: #000;
+}
+
+.controls {
+  position: absolute;
+  right: 12px;
+  top: 18px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.controls button {
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: white;
+  color: #17212b;
+  font-size: 23px;
+  font-weight: bold;
+  box-shadow: 0 2px 10px #0005;
+}
 
 .panel {
   position: absolute;
@@ -45,7 +75,7 @@ html, body {
   text-shadow: 0 1px 5px black;
 }
 
-button {
+#open {
   width: 100%;
   height: 58px;
   border: 0;
@@ -57,7 +87,7 @@ button {
   box-shadow: 0 4px 18px #0006;
 }
 
-button:disabled {
+#open:disabled {
   opacity: .55;
 }
 
@@ -70,10 +100,12 @@ button:disabled {
   width: auto;
   height: 45px;
   padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
   background: white;
   color: #17212b;
+  font-weight: bold;
 }
-
 </style>
 </head>
 
@@ -82,9 +114,16 @@ button:disabled {
 <div id="map"></div>
 <div id="panorama"></div>
 
-<button id="back" onclick="closePanorama()">
-  ← Назад к карте
-</button>
+<div class="controls" id="controls">
+  <button onclick="zoomIn()">+</button>
+  <button onclick="zoomOut()">−</button>
+  <button onclick="tiltUp()">↗</button>
+  <button onclick="tiltDown()">↙</button>
+  <button onclick="rotateLeft()">↶</button>
+  <button onclick="rotateRight()">↷</button>
+</div>
+
+<button id="back" onclick="closePanorama()">← Назад к карте</button>
 
 <div class="panel" id="panel">
   <div id="status">Загрузка карты...</div>
@@ -98,63 +137,147 @@ const tg = window.Telegram.WebApp;
 tg.ready();
 tg.expand();
 
-const START = [53.6746, 23.8520];
+const START = [23.8520, 53.6746];
 
 let map;
-let foundPanorama = null;
 let player = null;
+let foundPanorama = null;
+let currentCenter = START;
+let currentZoom = 17;
+let currentTilt = 40 * Math.PI / 180;
+let currentAzimuth = 0;
 let timer = null;
 let searchId = 0;
 
 const button = document.getElementById("open");
 const status = document.getElementById("status");
 
-ymaps.ready(function() {
+async function init() {
+  await ymaps3.ready;
 
-  map = new ymaps.Map("map", {
-    center: START,
-    zoom: 17,
-    type: "yandex#satellite",
-    controls: ["zoomControl"]
-  });
+  const { YMap, YMapDefaultSchemeLayer, YMapListener } = ymaps3;
 
-  map.setType("yandex#satellite");
+  map = new YMap(
+    document.getElementById("map"),
+    {
+      location: {
+        center: START,
+        zoom: 17
+      },
+      camera: {
+        tilt: currentTilt,
+        azimuth: currentAzimuth
+      },
+      behaviors: [
+        "drag",
+        "scrollZoom",
+        "dblClick",
+        "pinchZoom",
+        "pinchRotate",
+        "panTilt",
+        "mouseRotate",
+        "mouseTilt"
+      ]
+    },
+    [
+      new YMapDefaultSchemeLayer({})
+    ]
+  );
+
+  map.addChild(new YMapListener({
+    onUpdate: function(event) {
+      if (event.location) {
+        currentCenter = event.location.center;
+        currentZoom = event.location.zoom;
+      }
+
+      if (event.camera) {
+        currentTilt = event.camera.tilt;
+        currentAzimuth = event.camera.azimuth;
+      }
+    },
+    onActionEnd: function() {
+      checkPanoramaSoon();
+    }
+  }));
 
   status.textContent = "Приблизьте нужный перекрёсток";
-
-  map.events.add("boundschange", function() {
-    checkPanoramaSoon();
-  });
-
   checkPanoramaSoon();
-});
+}
+
+function updateCamera() {
+  map.update({
+    camera: {
+      tilt: currentTilt,
+      azimuth: currentAzimuth,
+      duration: 250
+    }
+  });
+}
+
+function tiltUp() {
+  currentTilt = Math.min(
+    currentTilt + 10 * Math.PI / 180,
+    50 * Math.PI / 180
+  );
+  updateCamera();
+}
+
+function tiltDown() {
+  currentTilt = Math.max(
+    currentTilt - 10 * Math.PI / 180,
+    0
+  );
+  updateCamera();
+}
+
+function rotateLeft() {
+  currentAzimuth -= 30 * Math.PI / 180;
+  updateCamera();
+}
+
+function rotateRight() {
+  currentAzimuth += 30 * Math.PI / 180;
+  updateCamera();
+}
+
+function zoomIn() {
+  currentZoom = Math.min(currentZoom + 1, 21);
+  map.update({ location: { zoom: currentZoom } });
+}
+
+function zoomOut() {
+  currentZoom = Math.max(currentZoom - 1, 3);
+  map.update({ location: { zoom: currentZoom } });
+}
 
 function checkPanoramaSoon() {
   clearTimeout(timer);
   foundPanorama = null;
   button.disabled = true;
 
-  if (map.getZoom() < 16) {
+  if (currentZoom < 16) {
     status.textContent = "Приблизьте карту к перекрёстку";
     return;
   }
 
   status.textContent = "Ищем панораму...";
-
   timer = setTimeout(checkPanorama, 700);
 }
 
 function checkPanorama() {
   const id = ++searchId;
-  const center = map.getCenter();
 
   if (!ymaps.panorama.isSupported()) {
     status.textContent = "Панорама не поддерживается";
     return;
   }
 
-  ymaps.panorama.locate(center).then(function(list) {
+  // API 3.0: [долгота, широта]
+  // API 2.1: [широта, долгота]
+  const point = [currentCenter[1], currentCenter[0]];
 
+  ymaps.panorama.locate(point).then(function(list) {
     if (id !== searchId) return;
 
     if (list && list.length > 0) {
@@ -164,7 +287,6 @@ function checkPanorama() {
     } else {
       status.textContent = "Панорама здесь не найдена";
     }
-
   }, function(error) {
     if (id !== searchId) return;
     status.textContent = "Ошибка поиска панорамы";
@@ -176,6 +298,7 @@ function openPanorama() {
   if (!foundPanorama) return;
 
   document.getElementById("map").style.display = "none";
+  document.getElementById("controls").style.display = "none";
   document.getElementById("panorama").style.display = "block";
   document.getElementById("panel").style.display = "none";
   document.getElementById("back").style.display = "block";
@@ -198,12 +321,21 @@ function closePanorama() {
 
   document.getElementById("panorama").style.display = "none";
   document.getElementById("map").style.display = "block";
+  document.getElementById("controls").style.display = "flex";
   document.getElementById("panel").style.display = "block";
   document.getElementById("back").style.display = "none";
 
-  map.container.fitToViewport();
+  map.update({});
   checkPanoramaSoon();
 }
+
+Promise.all([
+  ymaps3.ready,
+  new Promise(resolve => ymaps.ready(resolve))
+]).then(init).catch(function(error) {
+  status.textContent = "Ошибка загрузки карты";
+  console.error(error);
+});
 </script>
 
 </body>
