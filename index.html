@@ -1,102 +1,210 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Маршруты ГАИ — Гродно</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ГАИ Гродно</title>
 
-  <script src="https://api-maps.yandex.ru/2.1/?apikey=ea6a19a5-98c1-4532-b4d0-826ba9f223ec&lang=ru_RU"></script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://api-maps.yandex.ru/2.1/?apikey=ea6a19a5-98c1-4532-b4d0-826ba9f223ec&lang=ru_RU"></script>
 
-  <style>
-    * { box-sizing: border-box; }
+<style>
+* { box-sizing: border-box; }
 
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-    }
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+  background: #101820;
+}
 
-    #map, #panorama {
-      width: 100%;
-      height: 100vh;
-    }
+#map, #panorama {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
 
-    #panorama {
-      display: none;
-    }
+#panorama { display: none; }
 
-    #back {
-      display: none;
-      position: absolute;
-      top: 15px;
-      left: 15px;
-      z-index: 1000;
-      padding: 12px 18px;
-      border: 0;
-      border-radius: 8px;
-      background: white;
-      font-size: 16px;
-    }
-  </style>
+.panel {
+  position: absolute;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 16px;
+  right: 16px;
+  z-index: 1000;
+}
+
+#status {
+  color: white;
+  text-align: center;
+  font-size: 13px;
+  margin-bottom: 10px;
+  text-shadow: 0 1px 5px black;
+}
+
+button {
+  width: 100%;
+  height: 58px;
+  border: 0;
+  border-radius: 17px;
+  font-size: 17px;
+  font-weight: bold;
+  background: #182b3d;
+  color: white;
+  box-shadow: 0 4px 18px #0006;
+}
+
+button:disabled {
+  opacity: .55;
+}
+
+#back {
+  display: none;
+  position: absolute;
+  z-index: 2000;
+  top: 15px;
+  left: 15px;
+  width: auto;
+  height: 45px;
+  padding: 0 18px;
+  background: white;
+  color: #17212b;
+}
+
+</style>
 </head>
 
 <body>
-  <div id="map"></div>
-  <div id="panorama"></div>
-  <button id="back" onclick="backToMap()">← Назад к карте</button>
 
-  <script>
-    const CROSSING = [53.6746, 23.8520];
+<div id="map"></div>
+<div id="panorama"></div>
 
-    let map;
-    let panoramaPlayer;
+<button id="back" onclick="closePanorama()">
+  ← Назад к карте
+</button>
 
-    ymaps.ready(function () {
-      map = new ymaps.Map("map", {
-        center: CROSSING,
-        zoom: 17,
-        controls: ["zoomControl", "typeSelector"]
-      });
+<div class="panel" id="panel">
+  <div id="status">Загрузка карты...</div>
+  <button id="open" disabled onclick="openPanorama()">
+    ◉ ОТКРЫТЬ ПАНОРАМУ
+  </button>
+</div>
 
-      map.setType("yandex#satellite");
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
 
-      const marker = new ymaps.Placemark(
-        CROSSING,
-        {
-          balloonContent:
-            '<b>Перекрёсток</b><br><button onclick="openPanorama()">Открыть панораму</button>'
-        }
-      );
+const START = [53.6746, 23.8520];
 
-      map.geoObjects.add(marker);
-      marker.balloon.open();
-    });
+let map;
+let foundPanorama = null;
+let player = null;
+let timer = null;
+let searchId = 0;
 
-    function openPanorama() {
-      document.getElementById("map").style.display = "none";
-      document.getElementById("panorama").style.display = "block";
-      document.getElementById("back").style.display = "block";
+const button = document.getElementById("open");
+const status = document.getElementById("status");
 
-      ymaps.panorama.createPlayer(
-        "panorama",
-        CROSSING,
-        { layer: "yandex#airPanorama" }
-      ).then(function (player) {
-        panoramaPlayer = player;
-      }, function () {
-        alert("В этой точке панорама не найдена.");
-      });
+ymaps.ready(function() {
+
+  map = new ymaps.Map("map", {
+    center: START,
+    zoom: 17,
+    type: "yandex#satellite",
+    controls: ["zoomControl"]
+  });
+
+  map.setType("yandex#satellite");
+
+  status.textContent = "Приблизьте нужный перекрёсток";
+
+  map.events.add("boundschange", function() {
+    checkPanoramaSoon();
+  });
+
+  checkPanoramaSoon();
+});
+
+function checkPanoramaSoon() {
+  clearTimeout(timer);
+  foundPanorama = null;
+  button.disabled = true;
+
+  if (map.getZoom() < 16) {
+    status.textContent = "Приблизьте карту к перекрёстку";
+    return;
+  }
+
+  status.textContent = "Ищем панораму...";
+
+  timer = setTimeout(checkPanorama, 700);
+}
+
+function checkPanorama() {
+  const id = ++searchId;
+  const center = map.getCenter();
+
+  if (!ymaps.panorama.isSupported()) {
+    status.textContent = "Панорама не поддерживается";
+    return;
+  }
+
+  ymaps.panorama.locate(center).then(function(list) {
+
+    if (id !== searchId) return;
+
+    if (list && list.length > 0) {
+      foundPanorama = list[0];
+      button.disabled = false;
+      status.textContent = "Панорама найдена! Можно открывать";
+    } else {
+      status.textContent = "Панорама здесь не найдена";
     }
 
-    function backToMap() {
-      document.getElementById("panorama").style.display = "none";
-      document.getElementById("map").style.display = "block";
-      document.getElementById("back").style.display = "none";
+  }, function(error) {
+    if (id !== searchId) return;
+    status.textContent = "Ошибка поиска панорамы";
+    console.log(error);
+  });
+}
 
-      if (panoramaPlayer) {
-        panoramaPlayer.destroy();
-        panoramaPlayer = null;
-      }
-    }
-  </script>
+function openPanorama() {
+  if (!foundPanorama) return;
+
+  document.getElementById("map").style.display = "none";
+  document.getElementById("panorama").style.display = "block";
+  document.getElementById("panel").style.display = "none";
+  document.getElementById("back").style.display = "block";
+
+  player = new ymaps.panorama.Player(
+    "panorama",
+    foundPanorama
+  );
+
+  setTimeout(function() {
+    if (player) player.fitToViewport();
+  }, 300);
+}
+
+function closePanorama() {
+  if (player) {
+    player.destroy();
+    player = null;
+  }
+
+  document.getElementById("panorama").style.display = "none";
+  document.getElementById("map").style.display = "block";
+  document.getElementById("panel").style.display = "block";
+  document.getElementById("back").style.display = "none";
+
+  map.container.fitToViewport();
+  checkPanoramaSoon();
+}
+</script>
+
 </body>
 </html>
