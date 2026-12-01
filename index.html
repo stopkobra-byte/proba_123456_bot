@@ -1,135 +1,102 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GRODNO DRIVE</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Маршруты ГАИ — Гродно</title>
 
-<style>
-*{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;font-family:Arial}
-#map{width:100%;height:100%}
-.top{
- position:absolute;z-index:5;top:12px;left:12px;
- background:white;padding:12px 16px;border-radius:10px;
- font-weight:bold;box-shadow:0 2px 8px #0004
-}
-button{
- border:0;border-radius:9px;padding:13px;
- background:#1769d2;color:white;font-size:15px
-}
-#panoramaScreen{
- display:none;position:absolute;inset:0;z-index:20;
- background:#111;color:white
-}
-#panorama{width:100%;height:calc(100% - 65px)}
-.panoramaTop{
- height:65px;padding:10px;display:flex;
- align-items:center;justify-content:space-between;gap:8px
-}
-#message{padding:10px;color:white}
-</style>
+  <script src="https://api-maps.yandex.ru/2.1/?apikey=ea6a19a5-98c1-4532-b4d0-826ba9f223ec&lang=ru_RU"></script>
 
-<script src="https://api-maps.yandex.ru/2.1/?apikey=ВСТАВЬ_СЮДА_API_КЛЮЧ&lang=ru_RU"></script>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+    }
+
+    #map, #panorama {
+      width: 100%;
+      height: 100vh;
+    }
+
+    #panorama {
+      display: none;
+    }
+
+    #back {
+      display: none;
+      position: absolute;
+      top: 15px;
+      left: 15px;
+      z-index: 1000;
+      padding: 12px 18px;
+      border: 0;
+      border-radius: 8px;
+      background: white;
+      font-size: 16px;
+    }
+  </style>
 </head>
 
 <body>
+  <div id="map"></div>
+  <div id="panorama"></div>
+  <button id="back" onclick="backToMap()">← Назад к карте</button>
 
-<div class="top">GRODNO DRIVE</div>
-<div id="map"></div>
+  <script>
+    const CROSSING = [53.6746, 23.8520];
 
-<div id="panoramaScreen">
- <div class="panoramaTop">
-  <b>ПАНОРАМА ЯНДЕКС</b>
-  <button onclick="backToMap()">Назад к карте</button>
- </div>
- <div id="panorama"></div>
- <div id="message"></div>
-</div>
+    let map;
+    let panoramaPlayer;
 
-<script>
-const CROSSING = [53.6746, 23.8520];
+    ymaps.ready(function () {
+      map = new ymaps.Map("map", {
+        center: CROSSING,
+        zoom: 17,
+        controls: ["zoomControl", "typeSelector"]
+      });
 
-let map;
-let panoramaPlayer = null;
+      map.setType("yandex#satellite");
 
-ymaps.ready(function(){
+      const marker = new ymaps.Placemark(
+        CROSSING,
+        {
+          balloonContent:
+            '<b>Перекрёсток</b><br><button onclick="openPanorama()">Открыть панораму</button>'
+        }
+      );
 
- map = new ymaps.Map('map',{
-  center:CROSSING,
-  zoom:16,
-  type:'yandex#satellite',
-  controls:['zoomControl','fullscreenControl']
- });
+      map.geoObjects.add(marker);
+      marker.balloon.open();
+    });
 
- const marker = new ymaps.Placemark(
-  CROSSING,
-  {
-   balloonContent:
-    '<b>Перекрёсток Космонавтов — Лидская</b><br>'+
-    '<button onclick="openPanorama()">Открыть панораму</button>'
-  },
-  {
-   preset:'islands#blueCircleDotIcon',
-   iconColor:'#087cff'
-  }
- );
+    function openPanorama() {
+      document.getElementById("map").style.display = "none";
+      document.getElementById("panorama").style.display = "block";
+      document.getElementById("back").style.display = "block";
 
- map.geoObjects.add(marker);
+      ymaps.panorama.createPlayer(
+        "panorama",
+        CROSSING,
+        { layer: "yandex#airPanorama" }
+      ).then(function (player) {
+        panoramaPlayer = player;
+      }, function () {
+        alert("В этой точке панорама не найдена.");
+      });
+    }
 
- marker.events.add('click',function(){
-  map.setCenter(CROSSING,18,{duration:500});
- });
-});
+    function backToMap() {
+      document.getElementById("panorama").style.display = "none";
+      document.getElementById("map").style.display = "block";
+      document.getElementById("back").style.display = "none";
 
-function openPanorama(){
-
- document.getElementById('panoramaScreen').style.display='block';
- document.getElementById('message').textContent=
-  'Ищем ближайшую доступную воздушную панораму...';
-
- if(panoramaPlayer){
-  panoramaPlayer.destroy();
-  panoramaPlayer=null;
- }
-
- document.getElementById('panorama').innerHTML='';
-
- ymaps.panorama.createPlayer(
-  'panorama',
-  CROSSING,
-  {
-   layer:'yandex#airPanorama'
-  }
- ).then(function(player){
-
-  panoramaPlayer=player;
-
-  const name=player.getPanorama().getName();
-
-  document.getElementById('message').textContent=
-   'Панорама загружена: '+name+
-   '. Дата съёмки может отличаться от 2023 года.';
-
- }).catch(function(){
-
-  document.getElementById('message').textContent=
-   'В этой точке не удалось найти воздушную панораму. '+
-   'Попробуй открыть её в Яндекс Картах.';
-
- });
-}
-
-function backToMap(){
-
- document.getElementById('panoramaScreen').style.display='none';
-
- if(panoramaPlayer){
-  panoramaPlayer.destroy();
-  panoramaPlayer=null;
- }
-}
-</script>
-
+      if (panoramaPlayer) {
+        panoramaPlayer.destroy();
+        panoramaPlayer = null;
+      }
+    }
+  </script>
 </body>
 </html>
