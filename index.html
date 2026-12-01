@@ -37,6 +37,16 @@ html, body, #map, #panorama {
   margin-bottom: 10px;
   text-shadow: 0 1px 5px black;
 }
+#info {
+  display: none;
+  background: white;
+  color: #17212b;
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  font-size: 14px;
+  box-shadow: 0 3px 12px #0005;
+}
 button {
   border: 0;
   border-radius: 15px;
@@ -62,17 +72,6 @@ button {
   background: white;
   color: #17212b;
 }
-#rotate {
-  position: absolute;
-  z-index: 1000;
-  top: 15px;
-  right: 15px;
-  width: 48px;
-  height: 48px;
-  background: white;
-  color: #17212b;
-  font-size: 24px;
-}
 </style>
 </head>
 
@@ -80,11 +79,11 @@ button {
 <div id="map"></div>
 <div id="panorama"></div>
 
-<button id="rotate" onclick="rotateMap()">⟳</button>
 <button id="back" onclick="closePanorama()">← Назад к карте</button>
 
 <div class="panel" id="panel">
   <div id="status">Загрузка карты...</div>
+  <div id="info"></div>
   <button id="open" disabled onclick="openPanorama()">◉ ОТКРЫТЬ ПАНОРАМУ</button>
 </div>
 
@@ -93,40 +92,81 @@ const tg = window.Telegram.WebApp;
 tg.ready();
 tg.expand();
 
-const START = [53.6746, 23.8520];
+// Старт: перекрёсток Космонавтов и Лидской (координаты примерные)
+const START = [53.6590, 23.8010];
 
 let map;
 let player = null;
 let foundPanorama = null;
 let timer = null;
 let searchId = 0;
-let rotation = 0;
 
 const button = document.getElementById("open");
 const status = document.getElementById("status");
+const info = document.getElementById("info");
+
+// Маршрут-заготовка (примерные точки, потом заменим на реальные)
+const ROUTE = [
+  [53.6640, 23.8010],
+  [53.6615, 23.8010],
+  [53.6590, 23.8010],
+  [53.6565, 23.8010]
+];
+
+// Перекрёстки с красными зонами 15 м. Список легко пополнять.
+const CROSSINGS = [
+  {
+    name: "Космонавтов и Лидская (пример)",
+    pos: [53.6590, 23.8010]
+  }
+];
 
 ymaps.ready(function() {
   map = new ymaps.Map("map", {
     center: START,
     zoom: 17,
-    type: "yandex#map",
+    type: "yandex#satellite",
     controls: ["zoomControl", "typeSelector"]
+  });
+
+  // Жёлтая линия маршрута
+  const line = new ymaps.Polyline(ROUTE, {}, {
+    strokeColor: "#ffd400",
+    strokeWidth: 6,
+    strokeOpacity: 0.9
+  });
+  map.geoObjects.add(line);
+
+  // Красные зоны 15 м и точки перекрёстков
+  CROSSINGS.forEach(function(c) {
+    const zone = new ymaps.Circle([c.pos, 15], {}, {
+      fillColor: "#ff000055",
+      strokeColor: "#ff0000",
+      strokeWidth: 2
+    });
+    const dot = new ymaps.Placemark(c.pos, {}, {
+      preset: "islands#blueCircleDotIcon"
+    });
+
+    function show() {
+      info.style.display = "block";
+      info.innerHTML = "<b>" + c.name + "</b><br>" +
+        "<span style='color:#cf222e'><b>Красная зона:</b></span> остановка и стоянка запрещены на перекрёстке и ближе 15 метров от края пересекаемой проезжей части (п. 143.4 ПДД). " +
+        "То же ближе 15 метров от пешеходного перехода (п. 143.3).<br>" +
+        "<i>Это ориентир. Смотри знаки и разметку на месте.</i>";
+    }
+    zone.events.add("click", show);
+    dot.events.add("click", show);
+    map.geoObjects.add(zone);
+    map.geoObjects.add(dot);
   });
 
   status.textContent = "Приблизьте нужный перекрёсток";
 
   map.events.add("boundschange", checkPanoramaSoon);
+  map.events.add("click", function() { info.style.display = "none"; });
   checkPanoramaSoon();
 });
-
-function rotateMap() {
-  rotation = (rotation + 90) % 360;
-  map.setCenter(map.getCenter(), map.getZoom(), {
-    duration: 300
-  });
-  // Вращение карты в API 2.1 не поддерживается.
-  status.textContent = "Повернуть карту можно жестом, если устройство поддерживает его";
-}
 
 function checkPanoramaSoon() {
   clearTimeout(timer);
@@ -170,7 +210,6 @@ function openPanorama() {
   if (!foundPanorama) return;
 
   document.getElementById("map").style.display = "none";
-  document.getElementById("rotate").style.display = "none";
   document.getElementById("panel").style.display = "none";
   document.getElementById("panorama").style.display = "block";
   document.getElementById("back").style.display = "block";
@@ -190,7 +229,6 @@ function closePanorama() {
 
   document.getElementById("panorama").style.display = "none";
   document.getElementById("map").style.display = "block";
-  document.getElementById("rotate").style.display = "block";
   document.getElementById("panel").style.display = "block";
   document.getElementById("back").style.display = "none";
 
