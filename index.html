@@ -4,114 +4,217 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GRODNO DRIVE</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+
 <style>
-  html, body { margin:0; height:100%; font-family: Arial, sans-serif; }
-  #map { height:62%; }
-  #info { height:38%; overflow:auto; padding:12px; box-sizing:border-box; background:#f6f8fa; font-size:15px; }
-  #info h2 { margin:0 0 8px; font-size:18px; }
-  .ok { color:#1a7f37; } .no { color:#cf222e; }
-  .sign { background:#fff3cd; padding:6px; border-radius:6px; margin-top:6px; }
-  li { margin-bottom:5px; }
+* { box-sizing: border-box; }
+html, body { margin:0; height:100%; font-family:Arial,sans-serif; }
+#map { height:100%; width:100%; }
+
+.top {
+  position:absolute; z-index:5; top:12px; left:12px;
+  background:#fff; padding:11px 15px; border-radius:10px;
+  box-shadow:0 2px 10px #0004; font-weight:bold;
+}
+.hint {
+  position:absolute; z-index:5; bottom:18px; left:12px; right:12px;
+  background:#fff; padding:12px; border-radius:10px;
+  box-shadow:0 2px 10px #0004; text-align:center;
+}
+#scheme {
+  display:none; position:absolute; z-index:20; inset:0;
+  background:#f3f5f7; overflow:auto; padding:14px;
+}
+.head {
+  display:flex; justify-content:space-between; align-items:center;
+  gap:10px; margin-bottom:12px;
+}
+button {
+  border:0; border-radius:9px; padding:12px 16px;
+  background:#1769d2; color:white; font-size:15px;
+}
+#drawing {
+  width:100%; background:#fff; border-radius:12px;
+  box-shadow:0 2px 10px #0002;
+}
+.lane { cursor:pointer; }
+.lane:active { opacity:.65; }
+#laneInfo {
+  margin-top:12px; background:white; padding:14px;
+  border-radius:10px; min-height:100px;
+}
+.note { color:#9a5b00; font-size:13px; }
 </style>
 </head>
+
 <body>
 <div id="map"></div>
-<div id="info"><h2>GRODNO DRIVE</h2><p>Приблизь карту к жёлтому маршруту и нажми на синюю точку перекрёстка. Потом нажми на любую полосу.</p></div>
+<div class="top">GRODNO DRIVE</div>
+<div class="hint">Найди синий маркер и нажми на него</div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<div id="scheme">
+  <div class="head">
+    <div>
+      <b>Космонавтов — Лидская</b><br>
+      <small>Учебная схема перекрёстка</small>
+    </div>
+    <button onclick="closeScheme()">Назад к карте</button>
+  </div>
+
+  <p class="note">
+    ВНИМАНИЕ: направления на этой схеме пока условные.
+    Их необходимо сверить с реальными знаками и разметкой.
+  </p>
+
+  <svg id="drawing" viewBox="0 0 360 440">
+    <rect width="360" height="440" fill="#e8eee8"/>
+
+    <!-- Перекрёсток и дороги -->
+    <rect x="0" y="145" width="360" height="150" fill="#555b60"/>
+    <rect x="105" y="0" width="150" height="440" fill="#555b60"/>
+
+    <!-- Разделительные линии -->
+    <path d="M0 220 H105 M255 220 H360"
+          stroke="white" stroke-width="2" stroke-dasharray="10 8"/>
+    <path d="M180 0 V145 M180 295 V440"
+          stroke="white" stroke-width="2" stroke-dasharray="10 8"/>
+
+    <!-- Полосы горизонтальной дороги -->
+    <path d="M0 195 H105 M255 195 H360
+             M0 245 H105 M255 245 H360"
+          stroke="#ddd" stroke-width="2" stroke-dasharray="9 7"/>
+
+    <!-- Полосы вертикальной дороги -->
+    <path d="M155 0 V145 M205 0 V145
+             M155 295 V440 M205 295 V440"
+          stroke="#ddd" stroke-width="2" stroke-dasharray="9 7"/>
+
+    <!-- Названия улиц -->
+    <text x="180" y="18" text-anchor="middle" fill="#222" font-size="12">
+      Лидская
+    </text>
+    <text x="180" y="430" text-anchor="middle" fill="white" font-size="12">
+      Лидская
+    </text>
+    <text x="12" y="137" fill="#222" font-size="12">Космонавтов</text>
+    <text x="265" y="310" fill="#222" font-size="12">Космонавтов</text>
+
+    <!-- Кликабельные условные полосы -->
+    <g class="lane" onclick="selectLane('Полоса 1')">
+      <rect x="108" y="300" width="45" height="135" fill="#16a34a" opacity=".22"/>
+      <path d="M130 410 V330" stroke="#20e35a" stroke-width="5"
+            fill="none"/>
+      <path d="M120 342 L130 328 L140 342" stroke="#20e35a"
+            stroke-width="5" fill="none"/>
+      <text x="130" y="390" fill="white" font-size="11"
+            text-anchor="middle">1</text>
+    </g>
+
+    <g class="lane" onclick="selectLane('Полоса 2')">
+      <rect x="155" y="300" width="45" height="135" fill="#eab308" opacity=".22"/>
+      <path d="M178 410 V330" stroke="#ffd400" stroke-width="5"/>
+      <path d="M168 342 L178 328 L188 342" stroke="#ffd400"
+            stroke-width="5" fill="none"/>
+      <text x="178" y="390" fill="white" font-size="11"
+            text-anchor="middle">2</text>
+    </g>
+
+    <g class="lane" onclick="selectLane('Полоса 3')">
+      <rect x="205" y="300" width="45" height="135" fill="#dc2626" opacity=".22"/>
+      <path d="M228 410 V330" stroke="#ff4545" stroke-width="5"/>
+      <path d="M218 342 L228 328 L238 342" stroke="#ff4545"
+            stroke-width="5" fill="none"/>
+      <text x="228" y="390" fill="white" font-size="11"
+            text-anchor="middle">3</text>
+    </g>
+
+    <text x="180" y="280" text-anchor="middle" fill="white" font-size="12">
+      НАПРАВЛЕНИЕ К ПЕРЕКРЁСТКУ
+    </text>
+    <text x="180" y="165" text-anchor="middle" fill="white" font-size="12">
+      ЗОНА ПЕРЕКРЁСТКА
+    </text>
+  </svg>
+
+  <div id="laneInfo">
+    Нажми на одну из нарисованных полос, чтобы посмотреть информацию.
+  </div>
+</div>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+
 <script>
-// Спутник Esri, максимальное приближение 21
-var map = L.map('map', {maxZoom: 21}).setView([53.6779, 23.8297], 12);
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-  maxNativeZoom: 19, maxZoom: 21, attribution: 'Esri World Imagery'
-}).addTo(map);
-
-// Маршрут (координаты ПРИБЛИЗИТЕЛЬНЫЕ, потом заменим на реальные)
-var route = [
-  [53.6700, 23.8150],
-  [53.6740, 23.8230],
-  [53.6779, 23.8297],
-  [53.6820, 23.8380]
-];
-var routeLine = L.polyline(route, {color:'#ffd400', weight:6}).addTo(map);
-map.fitBounds(routeLine.getBounds(), {padding:[30,30]});
-
-// Перекрёстки с полосами. ВСЁ ПРИМЕРНО: полосы и правила потом нарисуем по реальным снимкам.
-var crossings = [
-  {
-    name: 'Перекрёсток 1 (пример)',
-    pos: [53.6740, 23.8230],
-    lanes: [
-      {
-        name: 'Левая полоса',
-        line: [[53.67385, 23.82285], [53.67400, 23.82300]],
-        ok: ['Поворот налево', 'Разворот, если нет запрета'],
-        no: ['Движение прямо', 'Поворот направо'],
-        sign: 'Знак 5.15.1 «Направления движения по полосам» и стрелка на разметке (пример, проверим на реальном перекрёстке)'
-      },
-      {
-        name: 'Центральная полоса',
-        line: [[53.67385, 23.82295], [53.67400, 23.82310]],
-        ok: ['Движение прямо'],
-        no: ['Поворот налево', 'Поворот направо', 'Разворот'],
-        sign: 'Стрелка «прямо» на разметке (пример)'
-      },
-      {
-        name: 'Правая полоса',
-        line: [[53.67385, 23.82305], [53.67400, 23.82320]],
-        ok: ['Движение прямо', 'Поворот направо'],
-        no: ['Поворот налево', 'Разворот'],
-        sign: 'Стрелка «прямо и направо» на разметке (пример)'
+// Спутниковая подложка Esri.
+// Наклон карты включён, но здания не являются 3D-моделями.
+const map = new maplibregl.Map({
+  container: 'map',
+  style: {
+    version: 8,
+    sources: {
+      satellite: {
+        type: 'raster',
+        tiles: [
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+        ],
+        tileSize: 256,
+        attribution: 'Esri World Imagery'
       }
-    ]
+    },
+    layers: [{
+      id: 'satellite',
+      type: 'raster',
+      source: 'satellite'
+    }]
   },
-  {
-    name: 'Перекрёсток 2 (пример)',
-    pos: [53.6779, 23.8297],
-    lanes: [
-      {
-        name: 'Одна полоса (пример)',
-        line: [[53.67775, 23.82955], [53.67790, 23.82975]],
-        ok: ['Движение прямо', 'Поворот налево на зёлёную стрелку'],
-        no: ['Разворот'],
-        sign: 'Светофор с дополнительной секцией (пример)'
+  center: [23.856, 53.674],
+  zoom: 14,
+  pitch: 45,
+  bearing: -15
+});
+
+map.addControl(new maplibregl.NavigationControl());
+
+// ПРЕДВАРИТЕЛЬНАЯ точка перекрёстка.
+// Координаты нужно будет уточнить по реальному снимку.
+const crossing = [23.856, 53.674];
+
+map.on('load', function() {
+  const marker = new maplibregl.Marker({color:'#087cff'})
+    .setLngLat(crossing)
+    .setPopup(new maplibregl.Popup().setText(
+      'Космонавтов — Лидская. Нажми «Открыть схему»'
+    ))
+    .addTo(map);
+
+  marker.getElement().addEventListener('click', function() {
+    setTimeout(function() {
+      const popupButton = document.createElement('button');
+      popupButton.textContent = 'Открыть схему перекрёстка';
+      popupButton.onclick = openScheme;
+      const popup = marker.getPopup();
+      if (popup.isOpen()) {
+        popup.setDOMContent(popupButton);
       }
-    ]
-  }
-];
-
-function list(arr) {
-  return arr.map(function(t){ return '<li>' + t + '</li>'; }).join('');
-}
-
-var laneLayer = L.layerGroup().addTo(map);
-var markers = [];
-
-function showLane(c, l) {
-  document.getElementById('info').innerHTML =
-    '<h2>' + c.name + ': ' + l.name + '</h2>' +
-    '<b class="ok">Можно с этой полосы</b><ul>' + list(l.ok) + '</ul>' +
-    '<b class="no">Нельзя</b><ul>' + list(l.no) + '</ul>' +
-    '<div class="sign"><b>Почему:</b> ' + l.sign + '</div>';
-}
-
-crossings.forEach(function(c) {
-  var m = L.circleMarker(c.pos, {radius:12, color:'#0969da', fillColor:'#0969da', fillOpacity:0.8}).addTo(map);
-  markers.push(m);
-  m.on('click', function() {
-    map.setView(c.pos, 19);
-    laneLayer.clearLayers();
-    c.lanes.forEach(function(l) {
-      var pl = L.polyline(l.line, {color:'#00e5ff', weight:14, opacity:0.55}).addTo(laneLayer);
-      pl.on('click', function(e) { L.DomEvent.stopPropagation(e); showLane(c, l); });
-    });
-    document.getElementById('info').innerHTML = '<h2>' + c.name + '</h2><p>Нажми на любую голубую полосу на карте.</p>';
+    }, 100);
   });
 });
 
-// Клик по пустому месту убирает полосы
-map.on('click', function() { laneLayer.clearLayers(); });
+function openScheme() {
+  document.getElementById('scheme').style.display = 'block';
+}
+
+function closeScheme() {
+  document.getElementById('scheme').style.display = 'none';
+}
+
+function selectLane(name) {
+  document.getElementById('laneInfo').innerHTML =
+    '<b>' + name + '</b><br>' +
+    'Стрелка на схеме пока условная. ' +
+    'Разрешённые и запрещённые манёвры добавим после проверки ' +
+    'реальной разметки и дорожных знаков.';
+}
 </script>
 </body>
-</html>
+        </html>
