@@ -1,1 +1,72 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRODNO DRIVE</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  html, body { margin:0; height:100%; font-family: Arial, sans-serif; }
+  #map { height:60%; }
+  #info { height:40%; overflow:auto; padding:12px; box-sizing:border-box; background:#f6f8fa; }
+  #info h2 { margin:0 0 8px; font-size:18px; }
+  .ok { color:#1a7f37; } .no { color:#cf222e; } .tip { color:#9a6700; }
+  li { margin-bottom:6px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="info"><h2>GRODNO DRIVE</h2><p>Нажми на точку на карте, чтобы увидеть правила перекрёстка.</p></div>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Карта Гродно
+var map = L.map('map').setView([53.6779, 23.8297], 14);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '© OpenStreetMap'
+}).addTo(map);
+
+// Пример маршрута (координаты ПРИБЛИЗИТЕЛЬНЫЕ, потом заменим на реальные)
+var route = [
+  [53.6700, 23.8150],
+  [53.6740, 23.8230],
+  [53.6779, 23.8297],
+  [53.6820, 23.8380]
+];
+L.polyline(route, {color:'gold', weight:6}).addTo(map);
+
+// Перекрёстки: правила пока ПРИМЕРНЫЕ, для проверки как работает
+var points = [
+  {
+    name: 'Перекрёсток 1 (пример)',
+    pos: [53.6740, 23.8230],
+    ok: ['Движение прямо', 'Правый поворот'],
+    no: ['Левый поворот', 'Остановка и стоянка на перекрёстке'],
+    tips: ['Проверь знак приоритета', 'Посмотри на разметку перед перекрёстком']
+  },
+  {
+    name: 'Перекрёсток 2 (пример)',
+    pos: [53.6779, 23.8297],
+    ok: ['Движение прямо', 'Левый поворот на зелёную стрелку'],
+    no: ['Разворот', 'Стоянка ближе 5 м от перекрёстка'],
+    tips: ['Светофор: следи за дополнительной секцией', 'Уступи пешеходам']
+  }
+];
+
+function list(arr) {
+  return arr.map(function(t){ return '<li>' + t + '</li>'; }).join('');
+}
+
+points.forEach(function(p) {
+  var m = L.circleMarker(p.pos, {radius:12, color:'#0969da', fillColor:'#0969da', fillOpacity:0.7}).addTo(map);
+  m.on('click', function() {
+    document.getElementById('info').innerHTML =
+      '<h2>' + p.name + '</h2>' +
+      '<b class="ok">Разрешено</b><ul>' + list(p.ok) + '</ul>' +
+      '<b class="no">Запрещено</b><ul>' + list(p.no) + '</ul>' +
+      '<b class="tip">Подсказки</b><ul>' + list(p.tips) + '</ul>';
+  });
+});
+</script>
+</body>
+</html>
