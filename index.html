@@ -7,49 +7,77 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
   html, body { margin:0; height:100%; font-family: Arial, sans-serif; }
-  #map { height:60%; }
-  #info { height:40%; overflow:auto; padding:12px; box-sizing:border-box; background:#f6f8fa; }
+  #map { height:62%; }
+  #info { height:38%; overflow:auto; padding:12px; box-sizing:border-box; background:#f6f8fa; font-size:15px; }
   #info h2 { margin:0 0 8px; font-size:18px; }
-  .ok { color:#1a7f37; } .no { color:#cf222e; } .tip { color:#9a6700; }
-  li { margin-bottom:6px; }
+  .ok { color:#1a7f37; } .no { color:#cf222e; }
+  .sign { background:#fff3cd; padding:6px; border-radius:6px; margin-top:6px; }
+  li { margin-bottom:5px; }
 </style>
 </head>
 <body>
 <div id="map"></div>
-<div id="info"><h2>GRODNO DRIVE</h2><p>Нажми на точку на карте, чтобы увидеть правила перекрёстка.</p></div>
+<div id="info"><h2>GRODNO DRIVE</h2><p>Приблизь карту к жёлтому маршруту и нажми на синюю точку перекрёстка. Потом нажми на любую полосу.</p></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-// Карта Гродно
-var map = L.map('map').setView([53.6779, 23.8297], 14);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19, attribution: '© OpenStreetMap'
+// Спутник Esri, максимальное приближение 21
+var map = L.map('map', {maxZoom: 21}).setView([53.6779, 23.8297], 12);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  maxNativeZoom: 19, maxZoom: 21, attribution: 'Esri World Imagery'
 }).addTo(map);
 
-// Пример маршрута (координаты ПРИБЛИЗИТЕЛЬНЫЕ, потом заменим на реальные)
+// Маршрут (координаты ПРИБЛИЗИТЕЛЬНЫЕ, потом заменим на реальные)
 var route = [
   [53.6700, 23.8150],
   [53.6740, 23.8230],
   [53.6779, 23.8297],
   [53.6820, 23.8380]
 ];
-L.polyline(route, {color:'gold', weight:6}).addTo(map);
+var routeLine = L.polyline(route, {color:'#ffd400', weight:6}).addTo(map);
+map.fitBounds(routeLine.getBounds(), {padding:[30,30]});
 
-// Перекрёстки: правила пока ПРИМЕРНЫЕ, для проверки как работает
-var points = [
+// Перекрёстки с полосами. ВСЁ ПРИМЕРНО: полосы и правила потом нарисуем по реальным снимкам.
+var crossings = [
   {
     name: 'Перекрёсток 1 (пример)',
     pos: [53.6740, 23.8230],
-    ok: ['Движение прямо', 'Правый поворот'],
-    no: ['Левый поворот', 'Остановка и стоянка на перекрёстке'],
-    tips: ['Проверь знак приоритета', 'Посмотри на разметку перед перекрёстком']
+    lanes: [
+      {
+        name: 'Левая полоса',
+        line: [[53.67385, 23.82285], [53.67400, 23.82300]],
+        ok: ['Поворот налево', 'Разворот, если нет запрета'],
+        no: ['Движение прямо', 'Поворот направо'],
+        sign: 'Знак 5.15.1 «Направления движения по полосам» и стрелка на разметке (пример, проверим на реальном перекрёстке)'
+      },
+      {
+        name: 'Центральная полоса',
+        line: [[53.67385, 23.82295], [53.67400, 23.82310]],
+        ok: ['Движение прямо'],
+        no: ['Поворот налево', 'Поворот направо', 'Разворот'],
+        sign: 'Стрелка «прямо» на разметке (пример)'
+      },
+      {
+        name: 'Правая полоса',
+        line: [[53.67385, 23.82305], [53.67400, 23.82320]],
+        ok: ['Движение прямо', 'Поворот направо'],
+        no: ['Поворот налево', 'Разворот'],
+        sign: 'Стрелка «прямо и направо» на разметке (пример)'
+      }
+    ]
   },
   {
     name: 'Перекрёсток 2 (пример)',
     pos: [53.6779, 23.8297],
-    ok: ['Движение прямо', 'Левый поворот на зелёную стрелку'],
-    no: ['Разворот', 'Стоянка ближе 5 м от перекрёстка'],
-    tips: ['Светофор: следи за дополнительной секцией', 'Уступи пешеходам']
+    lanes: [
+      {
+        name: 'Одна полоса (пример)',
+        line: [[53.67775, 23.82955], [53.67790, 23.82975]],
+        ok: ['Движение прямо', 'Поворот налево на зёлёную стрелку'],
+        no: ['Разворот'],
+        sign: 'Светофор с дополнительной секцией (пример)'
+      }
+    ]
   }
 ];
 
@@ -57,16 +85,33 @@ function list(arr) {
   return arr.map(function(t){ return '<li>' + t + '</li>'; }).join('');
 }
 
-points.forEach(function(p) {
-  var m = L.circleMarker(p.pos, {radius:12, color:'#0969da', fillColor:'#0969da', fillOpacity:0.7}).addTo(map);
+var laneLayer = L.layerGroup().addTo(map);
+var markers = [];
+
+function showLane(c, l) {
+  document.getElementById('info').innerHTML =
+    '<h2>' + c.name + ': ' + l.name + '</h2>' +
+    '<b class="ok">Можно с этой полосы</b><ul>' + list(l.ok) + '</ul>' +
+    '<b class="no">Нельзя</b><ul>' + list(l.no) + '</ul>' +
+    '<div class="sign"><b>Почему:</b> ' + l.sign + '</div>';
+}
+
+crossings.forEach(function(c) {
+  var m = L.circleMarker(c.pos, {radius:12, color:'#0969da', fillColor:'#0969da', fillOpacity:0.8}).addTo(map);
+  markers.push(m);
   m.on('click', function() {
-    document.getElementById('info').innerHTML =
-      '<h2>' + p.name + '</h2>' +
-      '<b class="ok">Разрешено</b><ul>' + list(p.ok) + '</ul>' +
-      '<b class="no">Запрещено</b><ul>' + list(p.no) + '</ul>' +
-      '<b class="tip">Подсказки</b><ul>' + list(p.tips) + '</ul>';
+    map.setView(c.pos, 19);
+    laneLayer.clearLayers();
+    c.lanes.forEach(function(l) {
+      var pl = L.polyline(l.line, {color:'#00e5ff', weight:14, opacity:0.55}).addTo(laneLayer);
+      pl.on('click', function(e) { L.DomEvent.stopPropagation(e); showLane(c, l); });
+    });
+    document.getElementById('info').innerHTML = '<h2>' + c.name + '</h2><p>Нажми на любую голубую полосу на карте.</p>';
   });
 });
+
+// Клик по пустому месту убирает полосы
+map.on('click', function() { laneLayer.clearLayers(); });
 </script>
 </body>
 </html>
