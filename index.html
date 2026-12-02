@@ -11,20 +11,17 @@
 <style>
 * { box-sizing: border-box; }
 
-html, body {
+html, body, #map, #panorama {
   margin: 0;
   width: 100%;
   height: 100%;
   overflow: hidden;
   font-family: Arial, sans-serif;
-  background: #101820;
 }
 
 #map, #panorama {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
 }
 
 #panorama {
@@ -32,12 +29,34 @@ html, body {
   background: #000;
 }
 
+.top-buttons {
+  position: absolute;
+  z-index: 1000;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  gap: 8px;
+}
+
+.top-buttons button {
+  flex: 1;
+  height: 42px;
+  border: 0;
+  border-radius: 10px;
+  background: white;
+  color: #17212b;
+  font-size: 13px;
+  font-weight: bold;
+  box-shadow: 0 2px 8px #0004;
+}
+
 .panel {
   position: absolute;
+  z-index: 1000;
   bottom: max(18px, env(safe-area-inset-bottom));
   left: 16px;
   right: 16px;
-  z-index: 1000;
 }
 
 #status {
@@ -48,7 +67,7 @@ html, body {
   text-shadow: 0 1px 5px black;
 }
 
-button {
+#open {
   width: 100%;
   height: 58px;
   border: 0;
@@ -60,7 +79,7 @@ button {
   box-shadow: 0 4px 18px #0006;
 }
 
-button:disabled { opacity: .55; }
+#open:disabled { opacity: .55; }
 
 #back {
   display: none;
@@ -71,8 +90,11 @@ button:disabled { opacity: .55; }
   width: auto;
   height: 45px;
   padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
   background: white;
   color: #17212b;
+  font-weight: bold;
 }
 </style>
 </head>
@@ -81,6 +103,11 @@ button:disabled { opacity: .55; }
 
 <div id="map"></div>
 <div id="panorama"></div>
+
+<div class="top-buttons" id="topButtons">
+  <button onclick="goToCrossroad(0)">Перекрёсток 1</button>
+  <button onclick="goToCrossroad(1)">Перекрёсток 2</button>
+</div>
 
 <button id="back" onclick="closePanorama()">← Назад к карте</button>
 
@@ -96,7 +123,20 @@ const tg = window.Telegram.WebApp;
 tg.ready();
 tg.expand();
 
-const START = [53.6758, 23.8295];
+// Тестовые центры перекрёстков.
+// Координаты приблизительные, для проверки отрисовки.
+const CROSSROADS = [
+  {
+    name: "Горького — Курчатова",
+    center: [53.70455, 23.82670],
+    bearings: [55, 145]
+  },
+  {
+    name: "Ожешко — Социалистическая",
+    center: [53.68240, 23.83240],
+    bearings: [55, 145]
+  }
+];
 
 let map;
 let foundPanorama = null;
@@ -107,67 +147,121 @@ let searchId = 0;
 const button = document.getElementById("open");
 const status = document.getElementById("status");
 
-ymaps.ready(function() {
-  map = new ymaps.Map("map", {
-    center: START,
-    zoom: 15,
-    type: "yandex#satellite",
-    controls: ["zoomControl"]
+// Перевод смещения в метрах в географические координаты
+function pointAt(center, east, north) {
+  const lat = center[0];
+  const lon = center[1];
+
+  return [
+    lat + north / 111320,
+    lon + east / (111320 * Math.cos(lat * Math.PI / 180))
+  ];
+}
+
+// Красные полосы вдоль двух обочин каждой дороги
+function addRoadsideLines(center, bearing) {
+  const angle = bearing * Math.PI / 180;
+
+  const direction = {
+    east: Math.sin(angle),
+    north: Math.cos(angle)
+  };
+
+  const perpendicular = {
+    east: Math.cos(angle),
+    north: -Math.sin(angle)
+  };
+
+  // Две стороны дороги
+  [-1, 1].forEach(side => {
+
+    // Два направления от перекрёстка
+    [-1, 1].forEach(directionSide => {
+
+      const offsetEast = perpendicular.east * 4.5 * side;
+      const offsetNorth = perpendicular.north * 4.5 * side;
+
+      const startDistance = 15 * directionSide;
+      const endDistance = 30 * directionSide;
+
+      const start = pointAt(
+        center,
+        offsetEast + direction.east * startDistance,
+        offsetNorth + direction.north * startDistance
+      );
+
+      const end = pointAt(
+        center,
+        offsetEast + direction.east * endDistance,
+        offsetNorth + direction.north * endDistance
+      );
+
+      const line = new ymaps.Polyline(
+        [start, end],
+        {},
+        {
+          strokeColor: "#ff0000",
+          strokeWidth: 4,
+          strokeOpacity: 1,
+          strokeStyle: "solid"
+        }
+      );
+
+      map.geoObjects.add(line);
+    });
+  });
+}
+
+function addCrossroad(item, index) {
+  item.bearings.forEach(bearing => {
+    addRoadsideLines(item.center, bearing);
   });
 
-  map.setType("yandex#satellite");
-
-  // Красные тестовые линии запрета остановки/стоянки
-  addRestrictedLine(
-    [
-      [53.67825, 23.83475],
-      [53.67848, 23.83310]
-    ],
-    "Городничанская",
-    "Запрещена стоянка. Участок между улицами Карла Маркса и Кирова. Остановка отдельно не запрещена только на основании этой информации."
+  const marker = new ymaps.Placemark(
+    item.center,
+    {
+      iconCaption: "Перекрёсток " + (index + 1),
+      balloonContent: item.name +
+        "<br>Красные полосы — тестовая отрисовка обочин."
+    },
+    {
+      preset: "islands#redCircleDotIcon"
+    }
   );
 
-  addRestrictedLine(
-    [
-      [53.67790, 23.82775],
-      [53.67765, 23.82735]
-    ],
-    "Замковая — Дом быта",
-    "В этом районе сообщалось об ограничении парковки знаками и жёлтой разметкой. Точную сторону и границы нужно проверить."
-  );
+  map.geoObjects.add(marker);
+}
 
-  addRestrictedLine(
-    [
-      [53.66950, 23.82105],
-      [53.66930, 23.82175]
-    ],
-    "Горновых — МакДрайв",
-    "В районе МакДрайва сообщалось о зоне действия знаков «Остановка и стоянка запрещена». Точные границы нужно проверить."
-  );
+ymaps.ready(function() {
+  map = new ymaps.Map("map", {
+    center: CROSSROADS[0].center,
+    zoom: 18,
+    type: "yandex#map",
+    controls: ["zoomControl", "typeSelector"]
+  });
 
-  status.textContent = "Красные линии добавлены. Приблизьте карту";
+  CROSSROADS.forEach(addCrossroad);
+
+  status.textContent =
+    "Тестовые красные полосы добавлены";
+
   map.events.add("boundschange", checkPanoramaSoon);
   checkPanoramaSoon();
 });
 
-// Добавление красной линии
-function addRestrictedLine(coords, title, description) {
-  const line = new ymaps.Polyline(
-    coords,
-    {
-      balloonContentHeader: title,
-      balloonContentBody: description
-    },
-    {
-      strokeColor: "#ff0000",
-      strokeWidth: 3,
-      strokeOpacity: 0.95
-    }
-  );
+// Переключение между двумя перекрёстками
+function goToCrossroad(index) {
+  const item = CROSSROADS[index];
 
-  map.geoObjects.add(line);
+  map.setCenter(item.center, 18, {
+    duration: 400
+  });
+
+  status.textContent = item.name;
+  checkPanoramaSoon();
 }
 
+// Поиск панорамы
 function checkPanoramaSoon() {
   clearTimeout(timer);
   foundPanorama = null;
@@ -203,6 +297,7 @@ function checkPanorama() {
     }
   }, function(error) {
     if (id !== searchId) return;
+
     status.textContent = "Ошибка поиска панорамы";
     console.log(error);
   });
@@ -212,6 +307,7 @@ function openPanorama() {
   if (!foundPanorama) return;
 
   document.getElementById("map").style.display = "none";
+  document.getElementById("topButtons").style.display = "none";
   document.getElementById("panorama").style.display = "block";
   document.getElementById("panel").style.display = "none";
   document.getElementById("back").style.display = "block";
@@ -234,6 +330,7 @@ function closePanorama() {
 
   document.getElementById("panorama").style.display = "none";
   document.getElementById("map").style.display = "block";
+  document.getElementById("topButtons").style.display = "flex";
   document.getElementById("panel").style.display = "block";
   document.getElementById("back").style.display = "none";
 
