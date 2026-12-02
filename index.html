@@ -23,7 +23,6 @@ html, body, #map, #panorama {
 }
 #panorama { display: none; background: #000; }
 
-/* Слой для рисования пальцем */
 #drawLayer {
   position: absolute;
   inset: 0;
@@ -31,6 +30,30 @@ html, body, #map, #panorama {
   display: none;
   touch-action: none;
 }
+
+#typeSwitch {
+  position: absolute;
+  z-index: 1000;
+  top: 15px;
+  left: 15px;
+  display: flex;
+  background: white;
+  border-radius: 15px;
+  overflow: hidden;
+  box-shadow: 0 3px 12px #0005;
+}
+#typeSwitch button {
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  height: 42px;
+  padding: 0 16px;
+  background: white;
+  color: #17212b;
+  font-size: 14px;
+  font-weight: bold;
+}
+#typeSwitch button.active { background: #182b3d; color: white; }
 
 .panel {
   position: absolute;
@@ -117,6 +140,11 @@ button {
 <canvas id="drawLayer"></canvas>
 <div id="panorama"></div>
 
+<div id="typeSwitch">
+  <button id="btnSat" class="active" onclick="setType('yandex#satellite')">Спутник</button>
+  <button id="btnMap" onclick="setType('yandex#map')">Схема</button>
+</div>
+
 <button id="back" onclick="closePanorama()">← Назад к карте</button>
 
 <div id="exportBox">
@@ -146,7 +174,7 @@ const START = [53.6746, 23.8520];
 const STORAGE_KEY = "gai_grodno_red_lines";
 
 let map;
-let lines = [];        // список линий, каждая линия — массив точек [lat, lon]
+let lines = [];
 let mapObjects = [];
 let drawing = false;
 let current = null;
@@ -160,6 +188,13 @@ const button = document.getElementById("open");
 const status = document.getElementById("status");
 const canvas = document.getElementById("drawLayer");
 const ctx = canvas.getContext("2d");
+
+// Переключение Спутник / Схема
+function setType(type) {
+  map.setType(type);
+  document.getElementById("btnSat").classList.toggle("active", type === "yandex#satellite");
+  document.getElementById("btnMap").classList.toggle("active", type === "yandex#map");
+}
 
 function loadLines() {
   try {
@@ -206,13 +241,12 @@ function toggleDraw() {
   }
 }
 
-// Перевод пикселей экрана в координаты карты
 function pixelToCoords(x, y) {
   const proj = map.options.get("projection");
   const zoom = map.getZoom();
   const bounds = map.getBounds();
-  const topLeftGeo = [bounds[1][0], bounds[0][1]]; // северо-запад
-  const topLeftGlobal = map.options.get("projection").toGlobalPixels(topLeftGeo, zoom);
+  const topLeftGeo = [bounds[1][0], bounds[0][1]];
+  const topLeftGlobal = proj.toGlobalPixels(topLeftGeo, zoom);
   const pt = [topLeftGlobal[0] + x, topLeftGlobal[1] + y];
   return proj.fromGlobalPixels(pt, zoom);
 }
@@ -277,7 +311,6 @@ function clearLines() {
 }
 
 function showExport() {
-  // Упрощаем: оставляем каждую 4-ю точку и округляем до 6 знаков
   const small = lines.map(function(pts) {
     const out = [];
     pts.forEach(function(p, i) {
@@ -306,7 +339,7 @@ ymaps.ready(function() {
     center: START,
     zoom: 17,
     type: "yandex#satellite",
-    controls: ["zoomControl", "typeSelector"]
+    controls: ["zoomControl"]
   });
 
   loadLines();
@@ -326,7 +359,7 @@ function checkPanoramaSoon() {
   if (drawing) return;
 
   if (map.getZoom() < 16) {
-    status.textContent = "Приближьте карту к перекрёстку";
+    status.textContent = "Приблизьте карту к перекрёстку";
     return;
   }
 
@@ -363,6 +396,7 @@ function openPanorama() {
 
   document.getElementById("map").style.display = "none";
   document.getElementById("panel").style.display = "none";
+  document.getElementById("typeSwitch").style.display = "none";
   document.getElementById("panorama").style.display = "block";
   document.getElementById("back").style.display = "block";
 
@@ -382,6 +416,7 @@ function closePanorama() {
   document.getElementById("panorama").style.display = "none";
   document.getElementById("map").style.display = "block";
   document.getElementById("panel").style.display = "block";
+  document.getElementById("typeSwitch").style.display = "flex";
   document.getElementById("back").style.display = "none";
 
   map.container.fitToViewport();
