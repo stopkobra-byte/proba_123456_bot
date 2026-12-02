@@ -3,425 +3,53 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>ГАИ Гродно</title>
 
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<title>Карта</title>
+
 <script src="https://api-maps.yandex.ru/2.1/?apikey=ea6a19a5-98c1-4532-b4d0-826ba9f223ec&lang=ru_RU"></script>
 
 <style>
-* { box-sizing: border-box; }
-html, body, #map, #panorama {
-  margin: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  font-family: Arial, sans-serif;
-}
-#map, #panorama {
-  position: absolute;
-  inset: 0;
-}
-#panorama { display: none; background: #000; }
-
-#drawLayer {
-  position: absolute;
-  inset: 0;
-  z-index: 900;
-  display: none;
-  touch-action: none;
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
 }
 
-#typeSwitch {
-  position: absolute;
-  z-index: 1000;
-  top: 15px;
-  left: 15px;
-  display: flex;
-  background: white;
-  border-radius: 15px;
-  overflow: hidden;
-  box-shadow: 0 3px 12px #0005;
-}
-#typeSwitch button {
-  border: 0;
-  box-shadow: none;
-  border-radius: 0;
-  height: 42px;
-  padding: 0 16px;
-  background: white;
-  color: #17212b;
-  font-size: 14px;
-  font-weight: bold;
-}
-#typeSwitch button.active { background: #182b3d; color: white; }
-
-.panel {
-  position: absolute;
-  z-index: 1000;
-  bottom: max(18px, env(safe-area-inset-bottom));
-  left: 16px;
-  right: 16px;
-}
-#status {
-  color: white;
-  text-align: center;
-  font-size: 13px;
-  margin-bottom: 8px;
-  text-shadow: 0 1px 5px black;
-}
-#tools {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-#tools button {
-  flex: 1;
-  height: 42px;
-  background: white;
-  color: #17212b;
-  font-size: 13px;
-  padding: 0 4px;
-}
-#tools button.on { background: #ff3b30; color: white; }
-button {
-  border: 0;
-  border-radius: 15px;
-  font-weight: bold;
-  box-shadow: 0 3px 12px #0005;
-}
-#open {
-  width: 100%;
-  height: 58px;
-  background: #182b3d;
-  color: white;
-  font-size: 17px;
-}
-#open:disabled { opacity: .5; }
-#back {
-  display: none;
-  position: absolute;
-  z-index: 2000;
-  top: 15px;
-  left: 15px;
-  height: 45px;
-  padding: 0 18px;
-  background: white;
-  color: #17212b;
-}
-#exportBox {
-  display: none;
-  position: absolute;
-  z-index: 3000;
-  top: 10px;
-  left: 10px;
-  right: 10px;
-  bottom: 10px;
-  background: white;
-  border-radius: 14px;
-  padding: 10px;
-}
-#exportBox textarea {
-  width: 100%;
-  height: calc(100% - 100px);
-  font-size: 12px;
-}
-#exportBox button {
-  width: 100%;
-  height: 44px;
-  margin-top: 8px;
-  background: #182b3d;
-  color: white;
+#map {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
 }
 </style>
 </head>
 
 <body>
+
 <div id="map"></div>
-<canvas id="drawLayer"></canvas>
-<div id="panorama"></div>
-
-<div id="typeSwitch">
-  <button id="btnSat" class="active" onclick="setType('yandex#satellite')">Спутник</button>
-  <button id="btnMap" onclick="setType('yandex#map')">Схема</button>
-</div>
-
-<button id="back" onclick="closePanorama()">← Назад к карте</button>
-
-<div id="exportBox">
-  <b>Скопируй весь текст и пришли мне:</b>
-  <textarea id="exportText" readonly></textarea>
-  <button onclick="copyExport()">Скопировать</button>
-  <button onclick="hideExport()">Закрыть</button>
-</div>
-
-<div class="panel" id="panel">
-  <div id="status">Загрузка карты...</div>
-  <div id="tools">
-    <button id="drawBtn" onclick="toggleDraw()">Рисовать</button>
-    <button onclick="undoLine()">Отменить</button>
-    <button onclick="clearLines()">Очистить</button>
-    <button onclick="showExport()">Точки</button>
-  </div>
-  <button id="open" disabled onclick="openPanorama()">◉ ОТКРЫТЬ ПАНОРАМУ</button>
-</div>
 
 <script>
-const tg = window.Telegram.WebApp;
-tg.ready();
-tg.expand();
+ymaps.ready(function () {
 
-const START = [53.6746, 23.8520];
-const STORAGE_KEY = "gai_grodno_red_lines";
-
-let map;
-let lines = [];
-let mapObjects = [];
-let drawing = false;
-let current = null;
-
-let player = null;
-let foundPanorama = null;
-let timer = null;
-let searchId = 0;
-
-const button = document.getElementById("open");
-const status = document.getElementById("status");
-const canvas = document.getElementById("drawLayer");
-const ctx = canvas.getContext("2d");
-
-// Переключение Спутник / Схема
-function setType(type) {
-  map.setType(type);
-  document.getElementById("btnSat").classList.toggle("active", type === "yandex#satellite");
-  document.getElementById("btnMap").classList.toggle("active", type === "yandex#map");
-}
-
-function loadLines() {
-  try {
-    const s = localStorage.getItem(STORAGE_KEY);
-    if (s) lines = JSON.parse(s);
-  } catch (e) { lines = []; }
-}
-
-function saveLines() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(lines)); } catch (e) {}
-}
-
-function redrawMapLines() {
-  mapObjects.forEach(function(o) { map.geoObjects.remove(o); });
-  mapObjects = [];
-  lines.forEach(function(pts) {
-    if (pts.length < 2) return;
-    const pl = new ymaps.Polyline(pts, {}, {
-      strokeColor: "#ff0000",
-      strokeWidth: 6,
-      strokeOpacity: 0.9
+    const map = new ymaps.Map("map", {
+        center: [53.6746, 23.8520],
+        zoom: 18,
+        type: "yandex#satellite",
+        controls: []
+    }, {
+        suppressMapOpenBlock: true
     });
-    map.geoObjects.add(pl);
-    mapObjects.push(pl);
-  });
-}
 
-function toggleDraw() {
-  drawing = !drawing;
-  const b = document.getElementById("drawBtn");
-  if (drawing) {
-    b.textContent = "Стоп";
-    b.classList.add("on");
-    canvas.style.display = "block";
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    status.textContent = "Рисуй пальцем по краю дороги";
-  } else {
-    b.textContent = "Рисовать";
-    b.classList.remove("on");
-    canvas.style.display = "none";
-    status.textContent = "Карту можно двигать";
-  }
-}
+    map.behaviors.enable([
+        "drag",
+        "multiTouch",
+        "dblClickZoom"
+    ]);
 
-function pixelToCoords(x, y) {
-  const proj = map.options.get("projection");
-  const zoom = map.getZoom();
-  const bounds = map.getBounds();
-  const topLeftGeo = [bounds[1][0], bounds[0][1]];
-  const topLeftGlobal = proj.toGlobalPixels(topLeftGeo, zoom);
-  const pt = [topLeftGlobal[0] + x, topLeftGlobal[1] + y];
-  return proj.fromGlobalPixels(pt, zoom);
-}
-
-function getPos(e) {
-  const rect = canvas.getBoundingClientRect();
-  const t = e.touches ? e.touches[0] : e;
-  return [t.clientX - rect.left, t.clientY - rect.top];
-}
-
-function startDraw(e) {
-  if (!drawing) return;
-  e.preventDefault();
-  const p = getPos(e);
-  current = [pixelToCoords(p[0], p[1])];
-  ctx.strokeStyle = "#ff0000";
-  ctx.lineWidth = 6;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.beginPath();
-  ctx.moveTo(p[0], p[1]);
-}
-
-function moveDraw(e) {
-  if (!drawing || !current) return;
-  e.preventDefault();
-  const p = getPos(e);
-  current.push(pixelToCoords(p[0], p[1]));
-  ctx.lineTo(p[0], p[1]);
-  ctx.stroke();
-}
-
-function endDraw(e) {
-  if (!drawing || !current) return;
-  e.preventDefault();
-  if (current.length > 1) {
-    lines.push(current);
-    saveLines();
-    redrawMapLines();
-  }
-  current = null;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-}
-
-canvas.addEventListener("touchstart", startDraw, {passive: false});
-canvas.addEventListener("touchmove", moveDraw, {passive: false});
-canvas.addEventListener("touchend", endDraw, {passive: false});
-canvas.addEventListener("mousedown", startDraw);
-canvas.addEventListener("mousemove", moveDraw);
-canvas.addEventListener("mouseup", endDraw);
-
-function undoLine() {
-  lines.pop();
-  saveLines();
-  redrawMapLines();
-}
-
-function clearLines() {
-  lines = [];
-  saveLines();
-  redrawMapLines();
-}
-
-function showExport() {
-  const small = lines.map(function(pts) {
-    const out = [];
-    pts.forEach(function(p, i) {
-      if (i % 4 === 0 || i === pts.length - 1) {
-        out.push([Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6]);
-      }
-    });
-    return out;
-  });
-  document.getElementById("exportText").value = JSON.stringify(small);
-  document.getElementById("exportBox").style.display = "block";
-}
-
-function hideExport() {
-  document.getElementById("exportBox").style.display = "none";
-}
-
-function copyExport() {
-  const t = document.getElementById("exportText");
-  t.select();
-  document.execCommand("copy");
-}
-
-ymaps.ready(function() {
-  map = new ymaps.Map("map", {
-    center: START,
-    zoom: 17,
-    type: "yandex#satellite",
-    controls: ["zoomControl"]
-  });
-
-  loadLines();
-  redrawMapLines();
-
-  status.textContent = "Приблизьте нужный перекрёсток";
-
-  map.events.add("boundschange", checkPanoramaSoon);
-  checkPanoramaSoon();
 });
-
-function checkPanoramaSoon() {
-  clearTimeout(timer);
-  foundPanorama = null;
-  button.disabled = true;
-
-  if (drawing) return;
-
-  if (map.getZoom() < 16) {
-    status.textContent = "Приблизьте карту к перекрёстку";
-    return;
-  }
-
-  status.textContent = "Ищем панораму...";
-  timer = setTimeout(checkPanorama, 700);
-}
-
-function checkPanorama() {
-  const id = ++searchId;
-  const center = map.getCenter();
-
-  if (!ymaps.panorama.isSupported()) {
-    status.textContent = "Панорама не поддерживается";
-    return;
-  }
-
-  ymaps.panorama.locate(center).then(function(list) {
-    if (id !== searchId) return;
-
-    if (list && list.length) {
-      foundPanorama = list[0];
-      button.disabled = false;
-      status.textContent = "Панорама найдена! Можно открывать";
-    } else {
-      status.textContent = "Панорама здесь не найдена";
-    }
-  }).catch(function() {
-    if (id === searchId) status.textContent = "Ошибка поиска панорамы";
-  });
-}
-
-function openPanorama() {
-  if (!foundPanorama) return;
-
-  document.getElementById("map").style.display = "none";
-  document.getElementById("panel").style.display = "none";
-  document.getElementById("typeSwitch").style.display = "none";
-  document.getElementById("panorama").style.display = "block";
-  document.getElementById("back").style.display = "block";
-
-  player = new ymaps.panorama.Player("panorama", foundPanorama);
-
-  setTimeout(function() {
-    if (player) player.fitToViewport();
-  }, 300);
-}
-
-function closePanorama() {
-  if (player) {
-    player.destroy();
-    player = null;
-  }
-
-  document.getElementById("panorama").style.display = "none";
-  document.getElementById("map").style.display = "block";
-  document.getElementById("panel").style.display = "block";
-  document.getElementById("typeSwitch").style.display = "flex";
-  document.getElementById("back").style.display = "none";
-
-  map.container.fitToViewport();
-  checkPanoramaSoon();
-}
 </script>
+
 </body>
 </html>
