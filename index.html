@@ -2,110 +2,59 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GRODNO DRIVE</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>GRODNO DRIVE — карта</title>
+
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
 
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;font-family:Arial,sans-serif}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Arial}
 #map{position:absolute;inset:0}
-.top{
- position:absolute;z-index:5;top:12px;left:12px;
- background:white;padding:12px 16px;border-radius:10px;
- box-shadow:0 2px 10px #0004;font-weight:bold
+
+.panel{
+ position:absolute;z-index:5;top:12px;left:12px;right:12px;
+ background:white;padding:12px;border-radius:12px;
+ box-shadow:0 2px 10px #0004
 }
-.status{
- position:absolute;z-index:5;top:58px;left:12px;
- background:white;padding:7px 10px;border-radius:8px;font-size:12px
-}
-#scheme{
- display:none;position:absolute;z-index:20;inset:0;
- background:#f1f3f5;overflow:auto;padding:14px
-}
-.head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.title{font-weight:bold;font-size:16px;margin-bottom:7px}
+#status{font-size:12px;color:#444;margin-bottom:9px}
+.buttons{display:flex;gap:6px;flex-wrap:wrap}
 button{
- border:0;border-radius:9px;padding:12px 14px;
- background:#1769d2;color:white;font-size:14px
+ border:0;border-radius:8px;padding:12px;
+ background:#1769d2;color:white;font-size:13px;font-weight:bold
 }
-#drawing{
- width:100%;max-height:65vh;background:white;
- border-radius:12px;margin-top:12px
-}
-#laneInfo{
- margin-top:12px;padding:14px;background:white;
- border-radius:10px;min-height:90px
-}
-.note{font-size:13px;color:#a15c00}
-.lane{cursor:pointer}
-.popupButton{
- background:#1769d2;color:white;border:0;
- padding:10px;border-radius:7px;width:100%;margin-top:8px
+button:disabled{opacity:.4}
+#finish{background:#159447}
+#undo{background:#555}
+#clear{background:#b52b35}
+#copy{background:#111}
+.help{
+ font-size:12px;color:#555;margin-top:8px;line-height:1.4
 }
 </style>
 </head>
 
 <body>
-<div id="map"></div>
-<div class="top">GRODNO DRIVE</div>
-<div class="status" id="status">Загрузка спутниковых снимков...</div>
 
-<div id="scheme">
- <div class="head">
-  <b>Космонавтов — Лидская</b>
-  <button onclick="closeScheme()">Назад к карте</button>
+<div id="map"></div>
+
+<div class="panel">
+ <div class="title">GRODNO DRIVE</div>
+ <div id="status">Загрузка спутниковой карты...</div>
+
+ <div class="buttons">
+  <button id="draw">НАЧАТЬ РИСОВАТЬ</button>
+  <button id="undo" disabled>ОТМЕНИТЬ</button>
+  <button id="finish" disabled>ЗАВЕРШИТЬ</button>
+  <button id="clear">ОЧИСТИТЬ</button>
+  <button id="copy" disabled>КОПИРОВАТЬ GEOJSON</button>
  </div>
 
- <p class="note">
-  ЧЕРНОВИК. Стрелки условные. Направления необходимо
-  проверить по реальным знакам и разметке.
- </p>
-
- <svg id="drawing" viewBox="0 0 360 440">
-  <rect width="360" height="440" fill="#e8eee8"/>
-  <rect x="0" y="145" width="360" height="150" fill="#555b60"/>
-  <rect x="105" y="0" width="150" height="440" fill="#555b60"/>
-
-  <path d="M0 220H105 M255 220H360 M180 0V145 M180 295V440"
-   stroke="white" stroke-width="2" stroke-dasharray="10 8"/>
-
-  <path d="M0 195H105 M255 195H360 M0 245H105 M255 245H360
-   M155 0V145 M205 0V145 M155 295V440 M205 295V440"
-   stroke="#ddd" stroke-width="2" stroke-dasharray="9 7"/>
-
-  <text x="180" y="18" text-anchor="middle" font-size="12">Лидская</text>
-  <text x="180" y="430" text-anchor="middle" fill="white" font-size="12">Лидская</text>
-  <text x="12" y="137" font-size="12">Космонавтов</text>
-  <text x="265" y="310" font-size="12">Космонавтов</text>
-
-  <g class="lane" onclick="selectLane(1)">
-   <rect x="108" y="300" width="45" height="135" fill="#16a34a" opacity=".22"/>
-   <path d="M130 410V330 M120 342L130 328L140 342"
-    stroke="#20e35a" stroke-width="5" fill="none"/>
-   <text x="130" y="390" fill="white" font-size="11" text-anchor="middle">1</text>
-  </g>
-
-  <g class="lane" onclick="selectLane(2)">
-   <rect x="155" y="300" width="45" height="135" fill="#eab308" opacity=".22"/>
-   <path d="M178 410V330 M168 342L178 328L188 342"
-    stroke="#ffd400" stroke-width="5" fill="none"/>
-   <text x="178" y="390" fill="white" font-size="11" text-anchor="middle">2</text>
-  </g>
-
-  <g class="lane" onclick="selectLane(3)">
-   <rect x="205" y="300" width="45" height="135" fill="#dc2626" opacity=".22"/>
-   <path d="M228 410V330 M218 342L228 328L238 342"
-    stroke="#ff4545" stroke-width="5" fill="none"/>
-   <text x="228" y="390" fill="white" font-size="11" text-anchor="middle">3</text>
-  </g>
-
-  <text x="180" y="280" text-anchor="middle" fill="white" font-size="12">
-   ПОДЪЕЗД К ПЕРЕКРЁСТКУ
-  </text>
- </svg>
-
- <div id="laneInfo">
-  Нажми на полосу, чтобы посмотреть информацию.
+ <div class="help">
+  Нажимай на карту по периметру нужной территории.
+  Красная линия соединит точки. Для вращения карты используй
+  два пальца.
  </div>
 </div>
 
@@ -153,60 +102,187 @@ const map=new maplibregl.Map({
 
 map.addControl(new maplibregl.NavigationControl());
 
+let drawing=false;
+let finished=false;
+let points=[];
+
+function getFeature(){
+ if(points.length===0)return {
+  type:'FeatureCollection',
+  features:[]
+ };
+
+ const coordinates=points.map(p=>[p[0],p[1]]);
+
+ let geometry;
+
+ if(finished && points.length>=3){
+  const closed=[...coordinates,coordinates[0]];
+  geometry={
+   type:'Polygon',
+   coordinates:[closed]
+  };
+ }else if(points.length>=2){
+  geometry={
+   type:'LineString',
+   coordinates
+  };
+ }else{
+  geometry={
+   type:'Point',
+   coordinates:coordinates[0]
+  };
+ }
+
+ return {
+  type:'FeatureCollection',
+  features:[{
+   type:'Feature',
+   properties:{name:'Граница территории GRODNO DRIVE'},
+   geometry
+  }]
+ };
+}
+
+function updateDrawing(){
+ const source=map.getSource('drawing');
+
+ if(source){
+  source.setData(getFeature());
+ }
+
+ document.getElementById('undo').disabled=points.length===0;
+ document.getElementById('finish').disabled=
+  points.length<3 || finished;
+ document.getElementById('copy').disabled=!finished;
+
+ if(finished){
+  statusBox.textContent='Контур готов. Нажми «КОПИРОВАТЬ GEOJSON».';
+ }else if(drawing){
+  statusBox.textContent='Поставлено точек: '+points.length+
+   '. Нажимай дальше по периметру.';
+ }
+}
+
 map.on('load',function(){
- statusBox.textContent='Спутниковая карта загружена';
 
- const content=document.createElement('div');
- content.innerHTML='<b>Космонавтов — Лидская</b>';
-
- const openButton=document.createElement('button');
- openButton.className='popupButton';
- openButton.textContent='Открыть схему перекрёстка';
- openButton.onclick=openScheme;
- content.appendChild(openButton);
-
- const popup=new maplibregl.Popup({offset:25})
-  .setDOMContent(content);
-
- const marker=new maplibregl.Marker({color:'#087cff'})
-  .setLngLat([23.856,53.674])
-  .setPopup(popup)
-  .addTo(map);
-
- marker.getElement().addEventListener('click',function(){
-  map.flyTo({
-   center:[23.856,53.674],
-   zoom:19,
-   pitch:45,
-   duration:1200
-  });
+ map.addSource('drawing',{
+  type:'geojson',
+  data:getFeature()
  });
 
+ map.addLayer({
+  id:'area-fill',
+  type:'fill',
+  source:'drawing',
+  filter:['==',['geometry-type'],'Polygon'],
+  paint:{
+   'fill-color':'#ff2525',
+   'fill-opacity':0.16
+  }
+ });
+
+ map.addLayer({
+  id:'area-line',
+  type:'line',
+  source:'drawing',
+  paint:{
+   'line-color':'#ff2020',
+   'line-width':4
+  }
+ });
+
+ map.addLayer({
+  id:'area-points',
+  type:'circle',
+  source:'drawing',
+  paint:{
+   'circle-radius':6,
+   'circle-color':'#ff2020',
+   'circle-stroke-color':'white',
+   'circle-stroke-width':2
+  }
+ });
+
+ statusBox.textContent='Спутниковая карта загружена.';
+
+});
+
+map.on('click',function(e){
+ if(!drawing || finished)return;
+
+ points.push([
+  e.lngLat.lng,
+  e.lngLat.lat
+ ]);
+
+ updateDrawing();
+});
+
+document.getElementById('draw').onclick=function(){
+ drawing=true;
+ finished=false;
+ points=[];
+ map.getCanvas().style.cursor='crosshair';
+ updateDrawing();
+ statusBox.textContent='Режим рисования включён. Ставь точки по кругу.';
+};
+
+document.getElementById('undo').onclick=function(){
+ if(points.length===0)return;
+ points.pop();
+ updateDrawing();
+};
+
+document.getElementById('finish').onclick=function(){
+ if(points.length<3)return;
+
+ finished=true;
+ drawing=false;
+
+ map.getCanvas().style.cursor='';
+ updateDrawing();
+};
+
+document.getElementById('clear').onclick=function(){
+ points=[];
+ drawing=false;
+ finished=false;
+ map.getCanvas().style.cursor='';
+ updateDrawing();
+ statusBox.textContent='Рисунок очищен.';
+};
+
+document.getElementById('copy').onclick=async function(){
+ if(!finished)return;
+
+ const geojson=JSON.stringify(getFeature(),null,2);
+
+ try{
+  await navigator.clipboard.writeText(geojson);
+  statusBox.textContent='Координаты скопированы! Пришли мне текст.';
+ }catch(error){
+  const area=document.createElement('textarea');
+  area.value=geojson;
+  document.body.appendChild(area);
+  area.select();
+  document.execCommand('copy');
+  area.remove();
+  statusBox.textContent='Попробовал скопировать координаты. Проверь буфер обмена.';
+ }
+};
+
+map.on('error',function(e){
+ console.log('Map error:',e);
+ statusBox.textContent='Ошибка загрузки тайла. Подробности в консоли.';
 });
 
 map.on('zoomend',function(){
- statusBox.textContent='Масштаб карты: '+map.getZoom().toFixed(1);
+ if(!drawing && !finished){
+  statusBox.textContent='Масштаб: '+map.getZoom().toFixed(1);
+ }
 });
 
-map.on('error',function(e){
- console.log('Ошибка карты:',e);
- statusBox.textContent='Ошибка загрузки спутниковых снимков';
-});
-
-function openScheme(){
- document.getElementById('scheme').style.display='block';
-}
-
-function closeScheme(){
- document.getElementById('scheme').style.display='none';
-}
-
-function selectLane(number){
- document.getElementById('laneInfo').innerHTML=
-  '<b>Полоса '+number+'</b><br>'+
-  'Стрелки пока условные. После проверки реальной разметки '+
-  'добавим точные разрешённые и запрещённые направления.';
-}
 </script>
 </body>
 </html>
