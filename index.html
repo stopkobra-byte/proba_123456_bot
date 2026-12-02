@@ -10,26 +10,36 @@
 
 <style>
 * { box-sizing: border-box; }
-html, body, #map, #panorama {
+
+html, body {
   margin: 0;
   width: 100%;
   height: 100%;
   overflow: hidden;
   font-family: Arial, sans-serif;
+  background: #101820;
 }
+
 #map, #panorama {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
 }
-#panorama { display: none; background: #000; }
+
+#panorama {
+  display: none;
+  background: #000;
+}
 
 .panel {
   position: absolute;
-  z-index: 1000;
   bottom: max(18px, env(safe-area-inset-bottom));
   left: 16px;
   right: 16px;
+  z-index: 1000;
 }
+
 #status {
   color: white;
   text-align: center;
@@ -37,36 +47,28 @@ html, body, #map, #panorama {
   margin-bottom: 10px;
   text-shadow: 0 1px 5px black;
 }
-#info {
-  display: none;
-  background: white;
-  color: #17212b;
-  border-radius: 14px;
-  padding: 10px 12px;
-  margin-bottom: 10px;
-  font-size: 14px;
-  box-shadow: 0 3px 12px #0005;
-}
+
 button {
-  border: 0;
-  border-radius: 15px;
-  font-weight: bold;
-  box-shadow: 0 3px 12px #0005;
-}
-#open {
   width: 100%;
   height: 58px;
+  border: 0;
+  border-radius: 17px;
+  font-size: 17px;
+  font-weight: bold;
   background: #182b3d;
   color: white;
-  font-size: 17px;
+  box-shadow: 0 4px 18px #0006;
 }
-#open:disabled { opacity: .5; }
+
+button:disabled { opacity: .55; }
+
 #back {
   display: none;
   position: absolute;
   z-index: 2000;
   top: 15px;
   left: 15px;
+  width: auto;
   height: 45px;
   padding: 0 18px;
   background: white;
@@ -76,6 +78,7 @@ button {
 </head>
 
 <body>
+
 <div id="map"></div>
 <div id="panorama"></div>
 
@@ -83,8 +86,9 @@ button {
 
 <div class="panel" id="panel">
   <div id="status">Загрузка карты...</div>
-  <div id="info"></div>
-  <button id="open" disabled onclick="openPanorama()">◉ ОТКРЫТЬ ПАНОРАМУ</button>
+  <button id="open" disabled onclick="openPanorama()">
+    ◉ ОТКРЫТЬ ПАНОРАМУ
+  </button>
 </div>
 
 <script>
@@ -92,81 +96,77 @@ const tg = window.Telegram.WebApp;
 tg.ready();
 tg.expand();
 
-// Старт: перекрёсток Космонавтов и Лидской (координаты примерные)
-const START = [53.6590, 23.8010];
+const START = [53.6758, 23.8295];
 
 let map;
-let player = null;
 let foundPanorama = null;
+let player = null;
 let timer = null;
 let searchId = 0;
 
 const button = document.getElementById("open");
 const status = document.getElementById("status");
-const info = document.getElementById("info");
-
-// Маршрут-заготовка (примерные точки, потом заменим на реальные)
-const ROUTE = [
-  [53.6640, 23.8010],
-  [53.6615, 23.8010],
-  [53.6590, 23.8010],
-  [53.6565, 23.8010]
-];
-
-// Перекрёстки с красными зонами 15 м. Список легко пополнять.
-const CROSSINGS = [
-  {
-    name: "Космонавтов и Лидская (пример)",
-    pos: [53.6590, 23.8010]
-  }
-];
 
 ymaps.ready(function() {
   map = new ymaps.Map("map", {
     center: START,
-    zoom: 17,
+    zoom: 15,
     type: "yandex#satellite",
-    controls: ["zoomControl", "typeSelector"]
+    controls: ["zoomControl"]
   });
 
-  // Жёлтая линия маршрута
-  const line = new ymaps.Polyline(ROUTE, {}, {
-    strokeColor: "#ffd400",
-    strokeWidth: 6,
-    strokeOpacity: 0.9
-  });
-  map.geoObjects.add(line);
+  map.setType("yandex#satellite");
 
-  // Красные зоны 15 м и точки перекрёстков
-  CROSSINGS.forEach(function(c) {
-    const zone = new ymaps.Circle([c.pos, 15], {}, {
-      fillColor: "#ff000055",
-      strokeColor: "#ff0000",
-      strokeWidth: 2
-    });
-    const dot = new ymaps.Placemark(c.pos, {}, {
-      preset: "islands#blueCircleDotIcon"
-    });
+  // Красные тестовые линии запрета остановки/стоянки
+  addRestrictedLine(
+    [
+      [53.67825, 23.83475],
+      [53.67848, 23.83310]
+    ],
+    "Городничанская",
+    "Запрещена стоянка. Участок между улицами Карла Маркса и Кирова. Остановка отдельно не запрещена только на основании этой информации."
+  );
 
-    function show() {
-      info.style.display = "block";
-      info.innerHTML = "<b>" + c.name + "</b><br>" +
-        "<span style='color:#cf222e'><b>Красная зона:</b></span> остановка и стоянка запрещены на перекрёстке и ближе 15 метров от края пересекаемой проезжей части (п. 143.4 ПДД). " +
-        "То же ближе 15 метров от пешеходного перехода (п. 143.3).<br>" +
-        "<i>Это ориентир. Смотри знаки и разметку на месте.</i>";
-    }
-    zone.events.add("click", show);
-    dot.events.add("click", show);
-    map.geoObjects.add(zone);
-    map.geoObjects.add(dot);
-  });
+  addRestrictedLine(
+    [
+      [53.67790, 23.82775],
+      [53.67765, 23.82735]
+    ],
+    "Замковая — Дом быта",
+    "В этом районе сообщалось об ограничении парковки знаками и жёлтой разметкой. Точную сторону и границы нужно проверить."
+  );
 
-  status.textContent = "Приблизьте нужный перекрёсток";
+  addRestrictedLine(
+    [
+      [53.66950, 23.82105],
+      [53.66930, 23.82175]
+    ],
+    "Горновых — МакДрайв",
+    "В районе МакДрайва сообщалось о зоне действия знаков «Остановка и стоянка запрещена». Точные границы нужно проверить."
+  );
 
+  status.textContent = "Красные линии добавлены. Приблизьте карту";
   map.events.add("boundschange", checkPanoramaSoon);
-  map.events.add("click", function() { info.style.display = "none"; });
   checkPanoramaSoon();
 });
+
+// Добавление красной линии
+function addRestrictedLine(coords, title, description) {
+  const line = new ymaps.Polyline(
+    coords,
+    {
+      balloonContentHeader: title,
+      balloonContentBody: description
+    },
+    {
+      strokeColor: "#ff0000",
+      strokeWidth: 3,
+      strokeOpacity: 0.95
+    }
+  );
+
+  map.geoObjects.add(line);
+}
 
 function checkPanoramaSoon() {
   clearTimeout(timer);
@@ -174,7 +174,7 @@ function checkPanoramaSoon() {
   button.disabled = true;
 
   if (map.getZoom() < 16) {
-    status.textContent = "Приблизьте карту к перекрёстку";
+    status.textContent = "Приблизьте нужный перекрёсток";
     return;
   }
 
@@ -194,15 +194,17 @@ function checkPanorama() {
   ymaps.panorama.locate(center).then(function(list) {
     if (id !== searchId) return;
 
-    if (list && list.length) {
+    if (list && list.length > 0) {
       foundPanorama = list[0];
       button.disabled = false;
-      status.textContent = "Панорама найдена!";
+      status.textContent = "Панорама найдена! Можно открывать";
     } else {
       status.textContent = "Панорама здесь не найдена";
     }
-  }).catch(function() {
-    if (id === searchId) status.textContent = "Ошибка поиска панорамы";
+  }, function(error) {
+    if (id !== searchId) return;
+    status.textContent = "Ошибка поиска панорамы";
+    console.log(error);
   });
 }
 
@@ -210,11 +212,14 @@ function openPanorama() {
   if (!foundPanorama) return;
 
   document.getElementById("map").style.display = "none";
-  document.getElementById("panel").style.display = "none";
   document.getElementById("panorama").style.display = "block";
+  document.getElementById("panel").style.display = "none";
   document.getElementById("back").style.display = "block";
 
-  player = new ymaps.panorama.Player("panorama", foundPanorama);
+  player = new ymaps.panorama.Player(
+    "panorama",
+    foundPanorama
+  );
 
   setTimeout(function() {
     if (player) player.fitToViewport();
@@ -236,5 +241,6 @@ function closePanorama() {
   checkPanoramaSoon();
 }
 </script>
+
 </body>
 </html>
