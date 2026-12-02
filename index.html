@@ -23,6 +23,15 @@ html, body, #map, #panorama {
 }
 #panorama { display: none; background: #000; }
 
+/* Слой для рисования пальцем */
+#drawLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 900;
+  display: none;
+  touch-action: none;
+}
+
 .panel {
   position: absolute;
   z-index: 1000;
@@ -39,7 +48,7 @@ html, body, #map, #panorama {
 }
 #tools {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 8px;
 }
 #tools button {
@@ -48,7 +57,9 @@ html, body, #map, #panorama {
   background: white;
   color: #17212b;
   font-size: 13px;
+  padding: 0 4px;
 }
+#tools button.on { background: #ff3b30; color: white; }
 button {
   border: 0;
   border-radius: 15px;
@@ -74,22 +85,54 @@ button {
   background: white;
   color: #17212b;
 }
+#exportBox {
+  display: none;
+  position: absolute;
+  z-index: 3000;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  background: white;
+  border-radius: 14px;
+  padding: 10px;
+}
+#exportBox textarea {
+  width: 100%;
+  height: calc(100% - 100px);
+  font-size: 12px;
+}
+#exportBox button {
+  width: 100%;
+  height: 44px;
+  margin-top: 8px;
+  background: #182b3d;
+  color: white;
+}
 </style>
 </head>
 
 <body>
 <div id="map"></div>
+<canvas id="drawLayer"></canvas>
 <div id="panorama"></div>
 
 <button id="back" onclick="closePanorama()">← Назад к карте</button>
 
+<div id="exportBox">
+  <b>Скопируй весь текст и пришли мне:</b>
+  <textarea id="exportText" readonly></textarea>
+  <button onclick="copyExport()">Скопировать</button>
+  <button onclick="hideExport()">Закрыть</button>
+</div>
+
 <div class="panel" id="panel">
   <div id="status">Загрузка карты...</div>
   <div id="tools">
-    <button onclick="placeHere()">Тут перекрёсток</button>
-    <button onclick="rotateZones()">Повернуть</button>
-    <button onclick="widerZones()">Ширина +</button>
-    <button onclick="narrowerZones()">Ширина −</button>
+    <button id="drawBtn" onclick="toggleDraw()">Рисовать</button>
+    <button onclick="undoLine()">Отменить</button>
+    <button onclick="clearLines()">Очистить</button>
+    <button onclick="showExport()">Точки</button>
   </div>
   <button id="open" disabled onclick="openPanorama()">◉ ОТКРЫТЬ ПАНОРАМУ</button>
 </div>
@@ -99,14 +142,15 @@ const tg = window.Telegram.WebApp;
 tg.ready();
 tg.expand();
 
-// ПРИМЕРНЫЕ координаты. Кнопкой «Тут перекрёсток» ты поставишь точный центр.
-let center = [53.6590, 23.8010];
-let angle = 0;      // поворот подходов в градусах
-let halfRoad = 10;  // половина ширины проезжей части в метрах
-const ZONE = 15;    // длина красной полосы, п. 143 ПДД
+const START = [53.6746, 23.8520];
+const STORAGE_KEY = "gai_grodno_red_lines";
 
 let map;
-let zoneObjects = [];
+let lines = [];        // список линий, каждая линия — массив точек [lat, lon]
+let mapObjects = [];
+let drawing = false;
+let current = null;
+
 let player = null;
 let foundPanorama = null;
 let timer = null;
@@ -114,91 +158,161 @@ let searchId = 0;
 
 const button = document.getElementById("open");
 const status = document.getElementById("status");
+const canvas = document.getElementById("drawLayer");
+const ctx = canvas.getContext("2d");
 
-// Метры в градусы широты и долготы
-function offset(origin, dxMeters, dyMeters) {
-  const dLat = dyMeters / 111320;
-  const dLon = dxMeters / (111320 * Math.cos(origin[0] * Math.PI / 180));
-  return [origin[0] + dLat, origin[1] + dLon];
+function loadLines() {
+  try {
+    const s = localStorage.getItem(STORAGE_KEY);
+    if (s) lines = JSON.parse(s);
+  } catch (e) { lines = []; }
 }
 
-// Поворот точки (x, y) в метрах на угол в градусах
-function rot(x, y, deg) {
-  const a = deg * Math.PI / 180;
-  return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+function saveLines() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(lines)); } catch (e) {}
 }
 
-function drawZones() {
-  if (!map) return;
-  zoneObjects.forEach(function(o) { map.geoObjects.remove(o); });
-  zoneObjects = [];
-
-  // Четыре подхода: север, юг, восток, запад (до поворота).
-  // На каждом подходе две красные полосы по обеим бордюрам.
-  // Полоса начинается от края пересекаемой дороги (halfRoad от центра) и идёт на 15 м от неё.
-  const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0]];
-
-  dirs.forEach(function(d) {
-    [-1, 1].forEach(function(side) {
-      // вдоль подхода: d, поперёк: перпендикуляр к d
-      const px = -d[1];
-      const py = d[0];
-      const startAlong = halfRoad;
-      const endAlong = halfRoad + ZONE;
-
-      const p1 = [d[0] * startAlong + px * side * halfRoad, d[1] * startAlong + py * side * halfRoad];
-      const p2 = [d[0] * endAlong + px * side * halfRoad, d[1] * endAlong + py * side * halfRoad];
-
-      const r1 = rot(p1[0], p1[1], angle);
-      const r2 = rot(p2[0], p2[1], angle);
-
-      const line = new ymaps.Polyline(
-        [offset(center, r1[0], r1[1]), offset(center, r2[0], r2[1])],
-        {},
-        { strokeColor: "#ff0000", strokeWidth: 7, strokeOpacity: 0.9 }
-      );
-      map.geoObjects.add(line);
-      zoneObjects.push(line);
+function redrawMapLines() {
+  mapObjects.forEach(function(o) { map.geoObjects.remove(o); });
+  mapObjects = [];
+  lines.forEach(function(pts) {
+    if (pts.length < 2) return;
+    const pl = new ymaps.Polyline(pts, {}, {
+      strokeColor: "#ff0000",
+      strokeWidth: 6,
+      strokeOpacity: 0.9
     });
+    map.geoObjects.add(pl);
+    mapObjects.push(pl);
   });
-
-  // Точка центра перекрёстка
-  const dot = new ymaps.Placemark(center, {}, { preset: "islands#blueCircleDotIcon" });
-  map.geoObjects.add(dot);
-  zoneObjects.push(dot);
 }
 
-function placeHere() {
-  center = map.getCenter();
-  drawZones();
-  status.textContent = "Центр перекрёстка поставлен";
+function toggleDraw() {
+  drawing = !drawing;
+  const b = document.getElementById("drawBtn");
+  if (drawing) {
+    b.textContent = "Стоп";
+    b.classList.add("on");
+    canvas.style.display = "block";
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    status.textContent = "Рисуй пальцем по краю дороги";
+  } else {
+    b.textContent = "Рисовать";
+    b.classList.remove("on");
+    canvas.style.display = "none";
+    status.textContent = "Карту можно двигать";
+  }
 }
 
-function rotateZones() {
-  angle = (angle + 15) % 360;
-  drawZones();
+// Перевод пикселей экрана в координаты карты
+function pixelToCoords(x, y) {
+  const proj = map.options.get("projection");
+  const zoom = map.getZoom();
+  const bounds = map.getBounds();
+  const topLeftGeo = [bounds[1][0], bounds[0][1]]; // северо-запад
+  const topLeftGlobal = map.options.get("projection").toGlobalPixels(topLeftGeo, zoom);
+  const pt = [topLeftGlobal[0] + x, topLeftGlobal[1] + y];
+  return proj.fromGlobalPixels(pt, zoom);
 }
 
-function widerZones() {
-  halfRoad += 1;
-  drawZones();
+function getPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const t = e.touches ? e.touches[0] : e;
+  return [t.clientX - rect.left, t.clientY - rect.top];
 }
 
-function narrowerZones() {
-  if (halfRoad > 3) halfRoad -= 1;
-  drawZones();
+function startDraw(e) {
+  if (!drawing) return;
+  e.preventDefault();
+  const p = getPos(e);
+  current = [pixelToCoords(p[0], p[1])];
+  ctx.strokeStyle = "#ff0000";
+  ctx.lineWidth = 6;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(p[0], p[1]);
+}
+
+function moveDraw(e) {
+  if (!drawing || !current) return;
+  e.preventDefault();
+  const p = getPos(e);
+  current.push(pixelToCoords(p[0], p[1]));
+  ctx.lineTo(p[0], p[1]);
+  ctx.stroke();
+}
+
+function endDraw(e) {
+  if (!drawing || !current) return;
+  e.preventDefault();
+  if (current.length > 1) {
+    lines.push(current);
+    saveLines();
+    redrawMapLines();
+  }
+  current = null;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+canvas.addEventListener("touchstart", startDraw, {passive: false});
+canvas.addEventListener("touchmove", moveDraw, {passive: false});
+canvas.addEventListener("touchend", endDraw, {passive: false});
+canvas.addEventListener("mousedown", startDraw);
+canvas.addEventListener("mousemove", moveDraw);
+canvas.addEventListener("mouseup", endDraw);
+
+function undoLine() {
+  lines.pop();
+  saveLines();
+  redrawMapLines();
+}
+
+function clearLines() {
+  lines = [];
+  saveLines();
+  redrawMapLines();
+}
+
+function showExport() {
+  // Упрощаем: оставляем каждую 4-ю точку и округляем до 6 знаков
+  const small = lines.map(function(pts) {
+    const out = [];
+    pts.forEach(function(p, i) {
+      if (i % 4 === 0 || i === pts.length - 1) {
+        out.push([Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6]);
+      }
+    });
+    return out;
+  });
+  document.getElementById("exportText").value = JSON.stringify(small);
+  document.getElementById("exportBox").style.display = "block";
+}
+
+function hideExport() {
+  document.getElementById("exportBox").style.display = "none";
+}
+
+function copyExport() {
+  const t = document.getElementById("exportText");
+  t.select();
+  document.execCommand("copy");
 }
 
 ymaps.ready(function() {
   map = new ymaps.Map("map", {
-    center: center,
-    zoom: 18,
+    center: START,
+    zoom: 17,
     type: "yandex#satellite",
     controls: ["zoomControl", "typeSelector"]
   });
 
-  drawZones();
-  status.textContent = "Приблизь перекрёсток и нажми «Тут перекрёсток»";
+  loadLines();
+  redrawMapLines();
+
+  status.textContent = "Приблизьте нужный перекрёсток";
 
   map.events.add("boundschange", checkPanoramaSoon);
   checkPanoramaSoon();
@@ -209,8 +323,10 @@ function checkPanoramaSoon() {
   foundPanorama = null;
   button.disabled = true;
 
+  if (drawing) return;
+
   if (map.getZoom() < 16) {
-    status.textContent = "Приблизьте карту к перекрёстку";
+    status.textContent = "Приближьте карту к перекрёстку";
     return;
   }
 
@@ -220,14 +336,14 @@ function checkPanoramaSoon() {
 
 function checkPanorama() {
   const id = ++searchId;
-  const c = map.getCenter();
+  const center = map.getCenter();
 
   if (!ymaps.panorama.isSupported()) {
     status.textContent = "Панорама не поддерживается";
     return;
   }
 
-  ymaps.panorama.locate(c).then(function(list) {
+  ymaps.panorama.locate(center).then(function(list) {
     if (id !== searchId) return;
 
     if (list && list.length) {
