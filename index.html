@@ -3,61 +3,89 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>GRODNO DRIVE — карта</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>GRODNO DRIVE</title>
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
 
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Arial}
+html,body{
+ margin:0;width:100%;height:100%;
+ overflow:hidden;font-family:Arial;
+ touch-action:pan-x pan-y;
+}
 #map{position:absolute;inset:0}
 
+/* ПАНЕЛЬ */
 .panel{
- position:absolute;z-index:1000;top:8px;left:8px;right:8px;
- background:white;padding:10px;border-radius:12px;
- box-shadow:0 2px 10px #0004;touch-action:manipulation;
- max-height:70vh;overflow:auto
+ position:absolute;z-index:1000;
+ top:8px;left:8px;right:8px;
+ background:white;padding:10px;
+ border-radius:12px;
+ box-shadow:0 2px 10px #0004;
+ max-height:70vh;overflow:auto;
 }
-.title{font-weight:bold;font-size:15px;margin-bottom:4px}
-#status{font-size:13px;color:#444;margin-bottom:8px}
+.title{font-weight:bold;font-size:15px;margin-bottom:5px}
+#status{font-size:12px;color:#444;margin-bottom:8px}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
 button,select{
  border:0;border-radius:8px;padding:11px 12px;
- background:#1769d2;color:white;font-size:13px;
- font-weight:bold;touch-action:manipulation
+ background:#1769d2;color:white;
+ font-size:12px;font-weight:bold;
+ touch-action:manipulation;
 }
-select{background:#333;flex:1;min-width:0}
 button:disabled{opacity:.35}
+select{background:#333;flex:1;min-width:0}
+.green{background:#159447}
+.red{background:#d62828}
+.gray{background:#555}
 #finish{background:#159447}
 #undo{background:#555}
 #clear{background:#b52b35}
 #mask{background:#7a3db8}
 #copy{background:#111}
 #toggle{background:#888}
-.green{background:#159447}
-.red{background:#d62828}
-.gray{background:#555}
 .sep{border-top:1px solid #ddd;margin:8px 0}
-.sub{font-size:12px;font-weight:bold;color:#222;margin:4px 0}
-.help{font-size:12px;color:#555;margin-top:6px;line-height:1.4}
+.sub{font-size:12px;font-weight:bold;margin:5px 0}
+.help{font-size:12px;color:#555;line-height:1.5}
 
+/* КОМПАКТНЫЕ КНОПКИ СТРЕЛОК */
+.arrow-tools{
+ display:flex;
+ gap:7px;
+ align-items:center;
+}
+.arrow-tools button{
+ flex:1;
+ min-height:43px;
+ font-size:13px;
+}
+.arrow-tools button.active{
+ outline:3px solid #ffd400;
+}
+
+/* При сворачивании остаётся управление стрелками */
+.panel.collapsed{
+ padding:7px;
+}
+.panel.collapsed .title,
 .panel.collapsed .row:not(.keep),
 .panel.collapsed .help,
-.panel.collapsed .title,
 .panel.collapsed .sep,
-.panel.collapsed .sub{display:none}
-.panel.collapsed{padding:6px}
-.panel.collapsed #status{margin-bottom:6px}
+.panel.collapsed .sub{
+ display:none;
+}
+.panel.collapsed #status{margin:4px 0}
+.panel.collapsed .keep{margin:0}
 
-/* Слой редактирования стрелок */
+/* СЛОЙ СТРЕЛОК */
 #arrowLayer{
  position:absolute;
  inset:0;
- z-index:20;
+ z-index:30;
  pointer-events:none;
  overflow:hidden;
 }
-
 #arrowSvg{
  position:absolute;
  inset:0;
@@ -66,58 +94,33 @@ button:disabled{opacity:.35}
  overflow:visible;
  pointer-events:none;
 }
-
-.arrow-base{
+.arrow-anchor{
  position:absolute;
- width:17px;
- height:17px;
- border-radius:50%;
- border:3px solid white;
- background:#1769d2;
- box-shadow:0 1px 5px #0009;
- transform:translate(-50%,-50%);
- pointer-events:auto;
- cursor:pointer;
- touch-action:none;
- z-index:10;
-}
-
-.arrow-base.selected{
- border-color:#ffd400;
- width:19px;
- height:19px;
-}
-
-.arrow-handle{
- position:absolute;
- width:25px;
- height:25px;
+ width:13px;height:13px;
  border-radius:50%;
  background:white;
- border:4px solid #1769d2;
+ border:3px solid #1769d2;
+ transform:translate(-50%,-50%);
+ box-shadow:0 1px 5px #0008;
+}
+.arrow-handle{
+ position:absolute;
+ width:30px;height:30px;
+ border-radius:50%;
+ background:white;
+ border:4px solid #e62222;
  transform:translate(-50%,-50%);
  pointer-events:auto;
  touch-action:none;
- cursor:grab;
  box-shadow:0 2px 7px #0008;
- z-index:30;
+ z-index:5;
 }
-
-.arrow-handle.tip{
- width:29px;
- height:29px;
- border-color:#e62222;
-}
-
 .arrow-handle.control{
- width:21px;
- height:21px;
+ width:22px;height:22px;
  border-color:#ff9800;
 }
-
 .arrow-handle:active{
- cursor:grabbing;
- transform:translate(-50%,-50%) scale(1.12);
+ transform:translate(-50%,-50%) scale(1.15);
 }
 </style>
 </head>
@@ -133,7 +136,8 @@ button:disabled{opacity:.35}
 <div class="panel" id="panel">
 
  <div class="title">GRODNO DRIVE</div>
- <div id="status">Загрузка спутниковой карты...</div>
+
+ <div id="status">Загрузка карты...</div>
 
  <div class="row">
   <select id="src">
@@ -146,55 +150,54 @@ button:disabled{opacity:.35}
  <div class="sub">Территория</div>
 
  <div class="row">
-  <button id="draw" type="button">НАЧАТЬ РИСОВАТЬ</button>
-  <button id="undo" type="button" disabled>ОТМЕНИТЬ</button>
-  <button id="finish" type="button" disabled>ЗАВЕРШИТЬ</button>
-  <button id="clear" type="button">ОЧИСТИТЬ</button>
-  <button id="mask" type="button" disabled>ПОКАЗАТЬ ВСЁ</button>
+  <button id="draw">НАЧАТЬ РИСОВАТЬ</button>
+  <button id="undo" disabled>ОТМЕНИТЬ</button>
+  <button id="finish" disabled>ЗАВЕРШИТЬ</button>
+  <button id="clear">ОЧИСТИТЬ</button>
+  <button id="mask" disabled>ПОКАЗАТЬ ВСЁ</button>
  </div>
 
  <div class="sep"></div>
 
- <div class="sub">Стрелки</div>
+ <div class="sub">Цвет и создание стрелки</div>
 
- <div class="row">
-  <button id="addGreen" type="button" class="green">+ ЗЕЛЁНАЯ</button>
-  <button id="addRed" type="button" class="red">+ КРАСНАЯ</button>
-  <button id="arrDel" type="button" class="gray" disabled>УДАЛИТЬ</button>
-  <button id="arrClear" type="button" class="gray">ВСЕ СТРЕЛКИ ПРОЧЬ</button>
+ <div class="arrow-tools">
+  <button id="addGreen" class="green">ЗЕЛЁНАЯ</button>
+  <button id="addRed" class="red">КРАСНАЯ</button>
+ </div>
+
+ <div class="row" style="margin-top:6px">
+  <button id="arrDel" class="gray" disabled>УДАЛИТЬ</button>
+  <button id="arrClear" class="gray">УБРАТЬ ВСЕ</button>
  </div>
 
  <div class="row" id="arrCtl" style="display:none">
-  <button id="arrBigger" type="button" class="gray">БОЛЬШЕ</button>
-  <button id="arrSmaller" type="button" class="gray">МЕНЬШЕ</button>
-  <button id="arrLeft" type="button" class="gray">↶ ВЛЕВО</button>
-  <button id="arrRight" type="button" class="gray">ВПРАВО ↷</button>
+  <button id="arrBigger" class="gray">БОЛЬШЕ</button>
+  <button id="arrSmaller" class="gray">МЕНЬШЕ</button>
+  <button id="arrLeft" class="gray">↶</button>
+  <button id="arrRight" class="gray">↷</button>
  </div>
 
  <div class="sep"></div>
 
  <div class="row">
-  <button id="copy" type="button">КОПИРОВАТЬ ВСЁ (GEOJSON)</button>
+  <button id="copy">КОПИРОВАТЬ GEOJSON</button>
  </div>
 
  <div class="row keep">
-  <button id="toggle" type="button">СВЕРНУТЬ ПАНЕЛЬ</button>
+  <button id="toggle">СВЕРНУТЬ ПАНЕЛЬ</button>
  </div>
 
  <div class="help">
-  СОЗДАНИЕ СТРЕЛКИ:
-  <br>
-  1. Нажми + ЗЕЛЁНАЯ или + КРАСНАЯ.
-  <br>
-  2. СИНЯЯ точка в основании — неподвижный якорь.
-  <br>
-  3. КРАСНУЮ ручку на наконечнике тяни в любом направлении.
-  <br>
-  4. Чем дальше тянешь, тем длиннее стрелка.
-  <br>
-  5. ОРАНЖЕВАЯ ручка посередине меняет изгиб.
-  <br>
-  Основание при этом не перемещается.
+  **КАК РИСОВАТЬ СТРЕЛКИ**
+
+  1. Выбери цвет.
+  2. Прижми палец к нужному месту карты.
+  3. Не отпуская, тяни в нужную сторону.
+  4. Отпусти палец — стрелка закрепится.
+  5. Красная ручка меняет длину и направление.
+  6. Оранжевая ручка меняет изгиб.
+  7. Синее основание остаётся неподвижным.
  </div>
 
 </div>
@@ -217,19 +220,16 @@ maplibregl.addProtocol('bing',async function(params,abort){
 
  const m=params.url.match(/bing:\/\/(\d+)\/(\d+)\/(\d+)/);
 
- const z=+m[1];
- const x=+m[2];
- const y=+m[3];
+ const z=+m[1],x=+m[2],y=+m[3];
 
  let q='';
 
  for(let i=z;i>0;i--){
-
   let d=0;
   const mask=1<<(i-1);
 
-  if((x&mask)!==0)d+=1;
-  if((y&mask)!==0)d+=2;
+  if(x&mask)d+=1;
+  if(y&mask)d+=2;
 
   q+=d;
  }
@@ -239,7 +239,7 @@ maplibregl.addProtocol('bing',async function(params,abort){
 
  const r=await fetch(url,{signal:abort.signal});
 
- if(!r.ok)throw new Error('bing '+r.status);
+ if(!r.ok)throw new Error('Bing '+r.status);
 
  return {data:await r.arrayBuffer()};
 });
@@ -283,36 +283,21 @@ const map=new maplibregl.Map({
     ],
     tileSize:256,
     maxzoom:17,
-    attribution:'© Esri, Maxar, Earthstar Geographics'
+    attribution:'© Esri'
    }
-
   },
 
   layers:[
+   {id:'google',type:'raster',source:'google',
+    paint:{'raster-fade-duration':0}},
 
-   {
-    id:'google',
-    type:'raster',
-    source:'google',
-    paint:{'raster-fade-duration':0}
-   },
-
-   {
-    id:'bing',
-    type:'raster',
-    source:'bing',
+   {id:'bing',type:'raster',source:'bing',
     layout:{visibility:'none'},
-    paint:{'raster-fade-duration':0}
-   },
+    paint:{'raster-fade-duration':0}},
 
-   {
-    id:'esri',
-    type:'raster',
-    source:'esri',
+   {id:'esri',type:'raster',source:'esri',
     layout:{visibility:'none'},
-    paint:{'raster-fade-duration':0}
-   }
-
+    paint:{'raster-fade-duration':0}}
   ]
  },
 
@@ -323,13 +308,9 @@ const map=new maplibregl.Map({
  pitch:0,
  bearing:0,
  maxPitch:60
-
 });
 
-map.addControl(
- new maplibregl.NavigationControl(),
- 'bottom-right'
-);
+map.addControl(new maplibregl.NavigationControl(),'bottom-right');
 
 /* ================= ТЕРРИТОРИЯ ================= */
 
@@ -340,60 +321,39 @@ let mapReady=false;
 let points=[];
 
 function emptyFC(){
- return {
-  type:'FeatureCollection',
-  features:[]
- };
+ return {type:'FeatureCollection',features:[]};
 }
 
 function getFeature(){
 
- if(points.length===0)return null;
+ if(!points.length)return null;
 
  const c=points.map(p=>[p[0],p[1]]);
 
- let g;
+ let geometry;
 
  if(finished&&points.length>=3){
-
-  g={
+  geometry={
    type:'Polygon',
    coordinates:[[...c,c[0]]]
   };
-
  }else if(points.length>=2){
-
-  g={
+  geometry={
    type:'LineString',
    coordinates:c
   };
-
  }else{
-
-  g={
+  geometry={
    type:'Point',
    coordinates:c[0]
   };
-
  }
 
  return {
   type:'Feature',
-  properties:{
-   kind:'territory',
-   name:'Граница территории GRODNO DRIVE'
-  },
-  geometry:g
+  properties:{kind:'territory'},
+  geometry
  };
-}
-
-function drawingFC(){
-
- const f=getFeature();
-
- return f
-  ?{type:'FeatureCollection',features:[f]}
-  :emptyFC();
 }
 
 function getMask(){
@@ -423,33 +383,29 @@ function getMask(){
  };
 }
 
-function getPointsFC(){
-
- return {
-  type:'FeatureCollection',
-  features:points.map(p=>({
-   type:'Feature',
-   properties:{},
-   geometry:{
-    type:'Point',
-    coordinates:p
-   }
-  }))
- };
-}
-
 function updateDrawing(){
 
  if(mapReady){
+  map.getSource('drawing').setData(
+   getFeature()
+    ?{type:'FeatureCollection',features:[getFeature()]}
+    :emptyFC()
+  );
 
-  map.getSource('drawing').setData(drawingFC());
-  map.getSource('dots').setData(getPointsFC());
+  map.getSource('dots').setData({
+   type:'FeatureCollection',
+   features:points.map(p=>({
+    type:'Feature',
+    properties:{},
+    geometry:{type:'Point',coordinates:p}
+   }))
+  });
+
   map.getSource('mask').setData(getMask());
-
  }
 
  document.getElementById('undo').disabled=
-  points.length===0||finished;
+  !points.length||finished;
 
  document.getElementById('finish').disabled=
   points.length<3||finished;
@@ -458,43 +414,20 @@ function updateDrawing(){
 
  document.getElementById('mask').textContent=
   maskOn?'ПОКАЗАТЬ ВСЁ':'СКРЫТЬ ЛИШНЕЕ';
-
- if(finished){
-
-  setStatus('Контур готов.');
-
- }else if(drawing){
-
-  setStatus('Поставлено точек: '+points.length+
-   '. Нажимай дальше по периметру.');
-
- }
-
 }
 
 map.on('load',function(){
 
- map.addSource('mask',{
-  type:'geojson',
-  data:emptyFC()
- });
-
- map.addSource('drawing',{
-  type:'geojson',
-  data:emptyFC()
- });
-
- map.addSource('dots',{
-  type:'geojson',
-  data:emptyFC()
- });
+ map.addSource('mask',{type:'geojson',data:emptyFC()});
+ map.addSource('drawing',{type:'geojson',data:emptyFC()});
+ map.addSource('dots',{type:'geojson',data:emptyFC()});
 
  map.addLayer({
   id:'outside-mask',
   type:'fill',
   source:'mask',
   paint:{
-   'fill-color':'#000000',
+   'fill-color':'#000',
    'fill-opacity':1
   }
  });
@@ -534,24 +467,13 @@ map.on('load',function(){
 
  mapReady=true;
 
- setStatus('Карта загружена. Если мутно, смени источник снимков.');
+ setStatus('Карта загружена.');
 
- updateDrawing();
  renderArrows();
-
+ updateDrawing();
 });
 
-/* ================= НОВЫЕ СТРЕЛКИ ================= */
-
-/*
- start   = неподвижное основание
- tip     = подвижный наконечник
- control = подвижная ручка изгиба
-
- ВАЖНО:
- Основание никогда не перетаскивается.
- Только tip и control изменяют положение.
-*/
+/* ================= НОВАЯ СИСТЕМА СТРЕЛОК ================= */
 
 const arrowLayer=document.getElementById('arrowLayer');
 const arrowSvg=document.getElementById('arrowSvg');
@@ -560,219 +482,384 @@ let arrows=[];
 let selected=null;
 let arrowId=0;
 
+/*
+ armedColor:
+ null — обычная работа карты
+ green — ожидаем создание зелёной стрелки
+ red — ожидаем создание красной стрелки
+
+ drawingArrow:
+ временная стрелка, которую человек
+ вытягивает непосредственно пальцем.
+*/
+
+let armedColor=null;
+let drawingArrow=null;
+let activePointer=null;
+
 function project(p){
-
  return map.project([p.lng,p.lat]);
-
 }
 
 function unproject(x,y){
-
  const p=map.unproject([x,y]);
+ return {lng:p.lng,lat:p.lat};
+}
 
- return {
-  lng:p.lng,
-  lat:p.lat
- };
+/* ================= ВЫБОР ЦВЕТА ================= */
+
+function armArrow(color){
+
+ armedColor=color;
+
+ document.getElementById('addGreen')
+  .classList.toggle('active',color==='green');
+
+ document.getElementById('addRed')
+  .classList.toggle('active',color==='red');
+
+ setStatus(
+  color==='green'
+   ?'Зелёная стрелка: прижми палец к карте и тяни.'
+   :'Красная стрелка: прижми палец к карте и тяни.'
+ );
 
 }
 
-/* ================= СОЗДАНИЕ СТРЕЛКИ ================= */
+/* ================= СОЗДАНИЕ ================= */
 
-function createArrow(color,lng,lat){
-
- // Фиксируем начальную точку
- const start={
-  lng:lng,
-  lat:lat
- };
+function createArrow(color,start,tip){
 
  const s=project(start);
+ const t=project(tip);
 
  const a={
-
   id:++arrowId,
-
-  color:color,
-
-  // Неподвижное основание
-  start:start,
-
-  // Подвижная головка
-  tip:unproject(s.x,s.y-90),
-
-  // Ручка изгиба
-  control:unproject(s.x,s.y-45),
-
+  color,
+  start:{...start},
+  tip:{...tip},
+  control:unproject(
+   (s.x+t.x)/2,
+   (s.y+t.y)/2
+  ),
   scale:1,
-
-  base:null,
-  tipHandle:null,
-  controlHandle:null
-
+  anchor:document.createElement('div'),
+  tipHandle:document.createElement('div'),
+  controlHandle:document.createElement('div')
  };
 
- // Создаём неподвижное основание
- a.base=document.createElement('div');
+ a.anchor.className='arrow-anchor';
 
- a.base.className='arrow-base';
+ a.tipHandle.className='arrow-handle';
 
- arrowLayer.appendChild(a.base);
+ a.controlHandle.className='arrow-handle control';
 
- // Основание можно выбрать, но нельзя двигать
- a.base.addEventListener('pointerdown',function(e){
+ arrowLayer.appendChild(a.anchor);
+ arrowLayer.appendChild(a.tipHandle);
+ arrowLayer.appendChild(a.controlHandle);
 
+ a.tipHandle.addEventListener(
+  'pointerdown',
+  e=>beginEdit(e,a,'tip')
+ );
+
+ a.controlHandle.addEventListener(
+  'pointerdown',
+  e=>beginEdit(e,a,'control')
+ );
+
+ a.anchor.addEventListener('pointerdown',e=>{
   e.preventDefault();
   e.stopPropagation();
-
   selectArrow(a);
-
  });
-
- a.base.addEventListener('click',function(e){
-
-  e.preventDefault();
-  e.stopPropagation();
-
- });
-
- // Создаём ручку наконечника
- a.tipHandle=createHandle('tip',a);
-
- // Создаём среднюю ручку
- a.controlHandle=createHandle('control',a);
 
  arrows.push(a);
 
  selectArrow(a);
-
  renderArrows();
 
- return a;
+ setStatus('Стрелка создана и закреплена.');
 
+ return a;
 }
 
-/* ================= РУЧКИ ================= */
+/* ================= РИСОВАНИЕ ПАЛЬЦЕМ ================= */
 
-function createHandle(type,a){
+/*
+ Используем pointer-события непосредственно
+ на canvas карты.
 
- const el=document.createElement('div');
+ Основание создаётся в точке первого касания.
+ Наконечник следует за пальцем до отпускания.
+*/
 
- el.className='arrow-handle '+type;
+const canvas=map.getCanvas();
 
- arrowLayer.appendChild(el);
+canvas.addEventListener('pointerdown',function(e){
 
- let dragging=false;
+ if(!armedColor||drawing||finished)return;
 
- el.addEventListener('pointerdown',function(e){
+ if(e.pointerType==='mouse'&&e.button!==0)return;
 
-  e.preventDefault();
-  e.stopPropagation();
+ e.preventDefault();
+ e.stopImmediatePropagation();
 
-  dragging=true;
+ const rect=canvas.getBoundingClientRect();
 
-  selectArrow(a);
+ const x=e.clientX-rect.left;
+ const y=e.clientY-rect.top;
 
-  // Отключаем перемещение карты на время перетаскивания
-  map.dragPan.disable();
+ const start=unproject(x,y);
 
-  if(map.touchZoomRotate){
-   map.touchZoomRotate.disable();
-  }
+ drawingArrow={
+  color:armedColor,
+  start,
+  tip:start
+ };
 
-  el.setPointerCapture(e.pointerId);
+ activePointer=e.pointerId;
 
- });
+ map.dragPan.disable();
 
- el.addEventListener('pointermove',function(e){
+ if(map.touchZoomRotate){
+  map.touchZoomRotate.disable();
+ }
 
-  if(!dragging)return;
+ canvas.setPointerCapture(e.pointerId);
 
-  e.preventDefault();
-  e.stopPropagation();
+ renderTemporaryArrow();
 
-  const rect=map.getContainer().getBoundingClientRect();
+},{capture:true,passive:false});
 
-  const x=e.clientX-rect.left;
-  const y=e.clientY-rect.top;
+canvas.addEventListener('pointermove',function(e){
 
-  const p=unproject(x,y);
+ if(!drawingArrow||e.pointerId!==activePointer)return;
 
-  if(type==='tip'){
+ e.preventDefault();
+ e.stopImmediatePropagation();
 
-   // Меняется только наконечник
-   // Основание остаётся неподвижным
-   a.tip=p;
+ const rect=canvas.getBoundingClientRect();
 
-  }
+ const x=e.clientX-rect.left;
+ const y=e.clientY-rect.top;
 
-  if(type==='control'){
+ drawingArrow.tip=unproject(x,y);
 
-   // Меняется только изгиб
-   a.control=p;
+ renderTemporaryArrow();
 
-  }
+},{capture:true,passive:false});
+
+function finishArrow(e){
+
+ if(!drawingArrow||e.pointerId!==activePointer)return;
+
+ e.preventDefault();
+ e.stopImmediatePropagation();
+
+ const a=drawingArrow;
+
+ drawingArrow=null;
+ activePointer=null;
+
+ map.dragPan.enable();
+
+ if(map.touchZoomRotate){
+  map.touchZoomRotate.enable();
+ }
+
+ const s=project(a.start);
+ const t=project(a.tip);
+
+ const length=Math.hypot(t.x-s.x,t.y-s.y);
+
+ if(length<12){
+
+  armedColor=null;
+
+  document.getElementById('addGreen')
+   .classList.remove('active');
+
+  document.getElementById('addRed')
+   .classList.remove('active');
 
   renderArrows();
 
- });
+  setStatus('Стрелка слишком короткая. Попробуй ещё раз.');
 
- function stop(e){
-
-  if(!dragging)return;
-
-  dragging=false;
-
-  map.dragPan.enable();
-
-  if(map.touchZoomRotate){
-   map.touchZoomRotate.enable();
-  }
-
+  return;
  }
 
- el.addEventListener('pointerup',stop);
- el.addEventListener('pointercancel',stop);
+ createArrow(a.color,a.start,a.tip);
 
- return el;
+ // Цвет остаётся выбранным для следующей стрелки
+ renderArrows();
 
 }
 
-/* ================= ВЫБОР СТРЕЛКИ ================= */
+canvas.addEventListener('pointerup',finishArrow,{
+ capture:true,
+ passive:false
+});
+
+canvas.addEventListener('pointercancel',function(e){
+
+ if(!drawingArrow)return;
+
+ drawingArrow=null;
+ activePointer=null;
+
+ map.dragPan.enable();
+
+ if(map.touchZoomRotate){
+  map.touchZoomRotate.enable();
+ }
+
+ renderArrows();
+
+},{capture:true});
+
+/* ================= ВРЕМЕННАЯ СТРЕЛКА ================= */
+
+function renderTemporaryArrow(){
+
+ if(!drawingArrow)return;
+
+ const rect=map.getContainer().getBoundingClientRect();
+
+ arrowSvg.setAttribute('viewBox',
+  `0 0 ${rect.width} ${rect.height}`);
+
+ const s=project(drawingArrow.start);
+ const t=project(drawingArrow.tip);
+
+ const col=drawingArrow.color==='green'
+  ?'#19c24a':'#e62222';
+
+ const dx=t.x-s.x;
+ const dy=t.y-s.y;
+
+ const len=Math.hypot(dx,dy)||1;
+
+ const ux=dx/len;
+ const uy=dy/len;
+
+ const head=13;
+ const half=6;
+
+ const bx=t.x-ux*head;
+ const by=t.y-uy*head;
+
+ const px=-uy*half;
+ const py=ux*half;
+
+ const d=`M ${s.x} ${s.y} L ${bx} ${by}`;
+
+ arrowSvg.innerHTML=`
+  <path d="${d}" stroke="white"
+   stroke-width="7" fill="none"
+   stroke-linecap="round"/>
+
+  <path d="${d}" stroke="${col}"
+   stroke-width="3" fill="none"
+   stroke-linecap="round"/>
+
+  <polygon points="
+   ${t.x},${t.y}
+   ${bx+px},${by+py}
+   ${bx-px},${by-py}
+  " fill="${col}"/>
+
+  <circle cx="${s.x}" cy="${s.y}" r="6"
+   fill="white" stroke="#1769d2" stroke-width="3"/>
+ `;
+}
+
+/* ================= РЕДАКТИРОВАНИЕ ================= */
+
+let editing=null;
+
+function beginEdit(e,a,type){
+
+ e.preventDefault();
+ e.stopPropagation();
+
+ selectArrow(a);
+
+ editing={
+  arrow:a,
+  type,
+  pointer:e.pointerId
+ };
+
+ map.dragPan.disable();
+
+ if(map.touchZoomRotate){
+  map.touchZoomRotate.disable();
+ }
+
+ e.currentTarget.setPointerCapture(e.pointerId);
+
+}
+
+function moveEdit(e){
+
+ if(!editing||editing.pointer!==e.pointerId)return;
+
+ e.preventDefault();
+
+ const rect=map.getContainer().getBoundingClientRect();
+
+ const p=unproject(
+  e.clientX-rect.left,
+  e.clientY-rect.top
+ );
+
+ if(editing.type==='tip'){
+  editing.arrow.tip=p;
+ }else{
+  editing.arrow.control=p;
+ }
+
+ renderArrows();
+
+}
+
+function endEdit(e){
+
+ if(!editing||editing.pointer!==e.pointerId)return;
+
+ editing=null;
+
+ map.dragPan.enable();
+
+ if(map.touchZoomRotate){
+  map.touchZoomRotate.enable();
+ }
+
+}
+
+arrowLayer.addEventListener('pointermove',moveEdit);
+arrowLayer.addEventListener('pointerup',endEdit);
+arrowLayer.addEventListener('pointercancel',endEdit);
+
+/* ================= ВЫБОР ================= */
 
 function selectArrow(a){
 
  selected=a;
 
  arrows.forEach(x=>{
-
-  x.base.classList.toggle(
-   'selected',
-   x===selected
-  );
-
+  x.anchor.style.borderColor=
+   x===a?'#ffd400':'#1769d2';
  });
 
- updateArrowUI();
-
- renderArrows();
-
- if(a){
-
-  setStatus(
-   'Стрелка выбрана. Красная ручка — длина и направление. Оранжевая — изгиб.'
-  );
-
- }
-
-}
-
-function updateArrowUI(){
-
- document.getElementById('arrDel').disabled=!selected;
+ document.getElementById('arrDel').disabled=!a;
 
  document.getElementById('arrCtl').style.display=
-  selected?'flex':'none';
+  a?'flex':'none';
+
+ renderArrows();
 
 }
 
@@ -786,7 +873,7 @@ function renderArrows(){
 
  arrowSvg.setAttribute(
   'viewBox',
-  '0 0 '+rect.width+' '+rect.height
+  `0 0 ${rect.width} ${rect.height}`
  );
 
  arrowSvg.setAttribute('width',rect.width);
@@ -801,106 +888,62 @@ function renderArrows(){
   const c=project(a.control);
 
   const col=a.color==='green'
-   ?'#19c24a'
-   :'#e62222';
+   ?'#19c24a':'#e62222';
 
-  // Направление головки по касательной кривой
+  // Касательная в точке наконечника
   let dx=t.x-c.x;
   let dy=t.y-c.y;
 
   let len=Math.hypot(dx,dy);
 
   if(len<0.01){
-
    dx=t.x-s.x;
    dy=t.y-s.y;
-
    len=Math.hypot(dx,dy)||1;
-
   }
 
   dx/=len;
   dy/=len;
 
-  // Размер наконечника
   const head=12*a.scale;
   const half=5.5*a.scale;
 
-  // Основание наконечника
   const bx=t.x-dx*head;
   const by=t.y-dy*head;
 
   const px=-dy*half;
   const py=dx*half;
 
-  // Линия от якоря до наконечника
-  const d=
-   'M '+s.x+' '+s.y+
-   ' Q '+c.x+' '+c.y+
-   ' '+bx+' '+by;
+  const d=`M ${s.x} ${s.y} Q ${c.x} ${c.y} ${bx} ${by}`;
 
   html+=`
-
-   <path
-    d="${d}"
+   <path d="${d}"
     fill="none"
-    stroke="#ffffff"
+    stroke="white"
     stroke-width="${5*a.scale}"
-    stroke-linecap="round"
-    stroke-linejoin="round"/>
+    stroke-linecap="round"/>
 
-   <path
-    d="${d}"
+   <path d="${d}"
     fill="none"
     stroke="${col}"
     stroke-width="${2.5*a.scale}"
-    stroke-linecap="round"
-    stroke-linejoin="round"/>
+    stroke-linecap="round"/>
 
-   <polygon
-    points="
-     ${t.x},${t.y}
-     ${bx+px},${by+py}
-     ${bx-px},${by-py}
-    "
-    fill="#ffffff"/>
+   <polygon points="
+    ${t.x},${t.y}
+    ${bx+px},${by+py}
+    ${bx-px},${by-py}
+   " fill="white"/>
 
-   <polygon
-    points="
-     ${t.x},${t.y}
-     ${bx+px*.78},${by+py*.78}
-     ${bx-px*.78},${by-py*.78}
-    "
-    fill="${col}"/>
-
+   <polygon points="
+    ${t.x},${t.y}
+    ${bx+px*.8},${by+py*.8}
+    ${bx-px*.8},${by-py*.8}
+   " fill="${col}"/>
   `;
 
- });
-
- arrowSvg.innerHTML=html;
-
- // Обновляем положение основания и ручек
- arrows.forEach(a=>{
-
-  const s=project(a.start);
-
-  a.base.style.left=s.x+'px';
-  a.base.style.top=s.y+'px';
-
-  if(a!==selected){
-
-   a.tipHandle.style.display='none';
-   a.controlHandle.style.display='none';
-
-   return;
-
-  }
-
-  const t=project(a.tip);
-  const c=project(a.control);
-
-  a.tipHandle.style.display='block';
-  a.controlHandle.style.display='block';
+  a.anchor.style.left=s.x+'px';
+  a.anchor.style.top=s.y+'px';
 
   a.tipHandle.style.left=t.x+'px';
   a.tipHandle.style.top=t.y+'px';
@@ -908,76 +951,44 @@ function renderArrows(){
   a.controlHandle.style.left=c.x+'px';
   a.controlHandle.style.top=c.y+'px';
 
+  a.tipHandle.style.display=
+   a===selected?'block':'none';
+
+  a.controlHandle.style.display=
+   a===selected?'block':'none';
+
  });
 
-}
-
-/* ================= ДОБАВЛЕНИЕ ================= */
-
-function addArrow(color){
-
- const c=map.getCenter();
-
- createArrow(
-  color,
-  c.lng,
-  c.lat
- );
+ if(drawingArrow){
+  renderTemporaryArrow();
+ }else{
+  arrowSvg.innerHTML=html;
+ }
 
 }
 
-/* ================= УДАЛЕНИЕ ================= */
-
-function deleteSelectedArrow(){
-
- if(!selected)return;
-
- const a=selected;
-
- a.base.remove();
- a.tipHandle.remove();
- a.controlHandle.remove();
-
- arrows=arrows.filter(x=>x!==a);
-
- selected=null;
-
- renderArrows();
- updateArrowUI();
-
- setStatus('Стрелка удалена.');
-
-}
-
-/* ================= ИЗМЕНЕНИЕ ДЛИНЫ ================= */
+/* ================= ИЗМЕНЕНИЕ РАЗМЕРА ================= */
 
 function resizeArrow(factor){
 
  if(!selected)return;
 
- const a=selected;
+ const s=project(selected.start);
+ const t=project(selected.tip);
+ const c=project(selected.control);
 
- const s=project(a.start);
- const t=project(a.tip);
- const c=project(a.control);
-
- // Увеличиваем расстояние от основания
- const newTip=unproject(
+ selected.tip=unproject(
   s.x+(t.x-s.x)*factor,
   s.y+(t.y-s.y)*factor
  );
 
- const newControl=unproject(
+ selected.control=unproject(
   s.x+(c.x-s.x)*factor,
   s.y+(c.y-s.y)*factor
  );
 
- a.tip=newTip;
- a.control=newControl;
-
- a.scale=Math.max(
-  0.5,
-  Math.min(3,a.scale*factor)
+ selected.scale=Math.max(
+  .5,Math.min(3,selected.scale*factor)
  );
 
  renderArrows();
@@ -990,9 +1001,7 @@ function rotateArrow(degrees){
 
  if(!selected)return;
 
- const a=selected;
-
- const s=project(a.start);
+ const s=project(selected.start);
 
  const angle=degrees*Math.PI/180;
 
@@ -1008,50 +1017,71 @@ function rotateArrow(degrees){
 
  }
 
- a.tip=rotate(project(a.tip));
-
- a.control=rotate(project(a.control));
+ selected.tip=rotate(project(selected.tip));
+ selected.control=rotate(project(selected.control));
 
  renderArrows();
 
 }
 
-/* ================= ОБНОВЛЕНИЕ КАРТЫ ================= */
+/* ================= УДАЛЕНИЕ ================= */
 
-// Стрелки остаются на своих географических координатах
+function deleteArrow(){
+
+ if(!selected)return;
+
+ const a=selected;
+
+ a.anchor.remove();
+ a.tipHandle.remove();
+ a.controlHandle.remove();
+
+ arrows=arrows.filter(x=>x!==a);
+
+ selected=null;
+
+ selectArrow(null);
+ renderArrows();
+
+ setStatus('Стрелка удалена.');
+
+}
+
+function clearArrows(){
+
+ arrows.forEach(a=>{
+  a.anchor.remove();
+  a.tipHandle.remove();
+  a.controlHandle.remove();
+ });
+
+ arrows=[];
+ selected=null;
+
+ selectArrow(null);
+ renderArrows();
+
+ setStatus('Все стрелки удалены.');
+
+}
+
+/* ================= ПЕРЕМЕЩЕНИЕ КАРТЫ ================= */
+
 map.on('move',renderArrows);
 map.on('resize',renderArrows);
 map.on('rotate',renderArrows);
 map.on('pitch',renderArrows);
 
-/* ================= СНЯТИЕ ВЫДЕЛЕНИЯ ================= */
-
-map.on('click',function(){
-
- if(drawing&&!finished)return;
-
- if(selected){
-
-  selectArrow(null);
-
-  setStatus('Выделение снято.');
-
- }
-
-});
-
 /* ================= КНОПКИ ================= */
 
 function bind(id,fn){
 
- const el=document.getElementById(id);
-
- el.addEventListener('click',function(e){
+ document.getElementById(id).addEventListener('click',function(e){
 
   e.preventDefault();
   e.stopPropagation();
 
-  if(el.disabled)return;
+  if(this.disabled)return;
 
   fn();
 
@@ -1059,47 +1089,34 @@ function bind(id,fn){
 
 }
 
-const panel=document.getElementById('panel');
+/* Цвет */
+bind('addGreen',()=>armArrow('green'));
+bind('addRed',()=>armArrow('red'));
 
-[
- 'mousedown',
- 'touchstart',
- 'pointerdown',
- 'dblclick',
- 'wheel'
-].forEach(function(n){
+/* Стрелки */
+bind('arrDel',deleteArrow);
+bind('arrClear',clearArrows);
 
- panel.addEventListener(n,function(e){
-  e.stopPropagation();
- },{passive:true});
+bind('arrBigger',()=>resizeArrow(1.2));
+bind('arrSmaller',()=>resizeArrow(1/1.2));
+
+bind('arrLeft',()=>rotateArrow(-15));
+bind('arrRight',()=>rotateArrow(15));
+
+/* Источник */
+document.getElementById('src').addEventListener('change',function(){
+
+ const v=this.value;
+
+ ['google','bing','esri'].forEach(id=>{
+  map.setLayoutProperty(
+   id,'visibility',id===v?'visible':'none'
+  );
+ });
 
 });
 
-/* Источник снимков */
-
-document.getElementById('src').addEventListener(
- 'change',
- function(e){
-
-  const v=e.target.value;
-
-  ['google','bing','esri'].forEach(function(id){
-
-   map.setLayoutProperty(
-    id,
-    'visibility',
-    id===v?'visible':'none'
-   );
-
-  });
-
-  setStatus('Источник снимков: '+v);
-
- }
-);
-
 /* Территория */
-
 bind('draw',function(){
 
  drawing=true;
@@ -1107,23 +1124,20 @@ bind('draw',function(){
  maskOn=true;
  points=[];
 
- if(selected)selectArrow(null);
-
- map.getCanvas().style.cursor='crosshair';
+ armedColor=null;
 
  updateDrawing();
 
- setStatus('Режим рисования включён. Ставь точки по кругу.');
+ setStatus('Рисуй границу территории.');
 
 });
 
 bind('undo',function(){
 
- if(points.length===0)return;
-
- points.pop();
-
- updateDrawing();
+ if(points.length){
+  points.pop();
+  updateDrawing();
+ }
 
 });
 
@@ -1131,10 +1145,8 @@ bind('finish',function(){
 
  if(points.length<3)return;
 
- finished=true;
  drawing=false;
-
- map.getCanvas().style.cursor='';
+ finished=true;
 
  updateDrawing();
 
@@ -1147,78 +1159,27 @@ bind('clear',function(){
  finished=false;
  maskOn=true;
 
- map.getCanvas().style.cursor='';
-
  updateDrawing();
-
- setStatus('Рисунок очищен.');
 
 });
 
 bind('mask',function(){
 
  maskOn=!maskOn;
-
  updateDrawing();
 
 });
 
-/* Стрелки */
-
-bind('addGreen',function(){
- addArrow('green');
-});
-
-bind('addRed',function(){
- addArrow('red');
-});
-
-bind('arrDel',deleteSelectedArrow);
-
-bind('arrClear',function(){
-
- arrows.forEach(function(a){
-
-  a.base.remove();
-  a.tipHandle.remove();
-  a.controlHandle.remove();
-
- });
-
- arrows=[];
- selected=null;
-
- renderArrows();
- updateArrowUI();
-
- setStatus('Все стрелки убраны.');
-
-});
-
-bind('arrBigger',function(){
- resizeArrow(1.2);
-});
-
-bind('arrSmaller',function(){
- resizeArrow(1/1.2);
-});
-
-bind('arrLeft',function(){
- rotateArrow(-15);
-});
-
-bind('arrRight',function(){
- rotateArrow(15);
-});
-
 /* Панель */
-
 bind('toggle',function(){
 
- const c=panel.classList.toggle('collapsed');
+ const collapsed=
+  document.getElementById('panel')
+   .classList.toggle('collapsed');
 
- document.getElementById('toggle').textContent=
-  c?'РАЗВЕРНУТЬ ПАНЕЛЬ':'СВЕРНУТЬ ПАНЕЛЬ';
+ this.textContent=collapsed
+  ?'РАЗВЕРНУТЬ ПАНЕЛЬ'
+  :'СВЕРНУТЬ ПАНЕЛЬ';
 
 });
 
@@ -1230,23 +1191,22 @@ function exportAll(){
 
  const territory=getFeature();
 
- if(territory){
-  features.push(territory);
- }
+ if(territory)features.push(territory);
 
- arrows.forEach(function(a){
+ arrows.forEach(a=>{
+
+  // Кривая Безье преобразуется
+  // в набор географических координат
 
   const s=project(a.start);
-  const t=project(a.tip);
   const c=project(a.control);
+  const t=project(a.tip);
 
-  // Сохраняем кривую как набор точек
-  // для корректного отображения в GeoJSON
   const coordinates=[];
 
-  for(let i=0;i<=30;i++){
+  for(let i=0;i<=40;i++){
 
-   const u=i/30;
+   const u=i/40;
    const v=1-u;
 
    const x=
@@ -1278,7 +1238,7 @@ function exportAll(){
 
    geometry:{
     type:'LineString',
-    coordinates:coordinates
+    coordinates
    }
 
   });
@@ -1287,32 +1247,28 @@ function exportAll(){
 
  return {
   type:'FeatureCollection',
-  features:features
+  features
  };
 
 }
 
-/* Копирование */
+/* ================= КОПИРОВАНИЕ ================= */
 
 bind('copy',async function(){
 
- const geojson=JSON.stringify(
-  exportAll(),
-  null,
-  2
- );
+ const data=JSON.stringify(exportAll(),null,2);
 
  try{
 
-  await navigator.clipboard.writeText(geojson);
+  await navigator.clipboard.writeText(data);
 
-  setStatus('Скопировано! GEOJSON готов.');
+  setStatus('GEOJSON скопирован.');
 
- }catch(error){
+ }catch(e){
 
   const area=document.createElement('textarea');
 
-  area.value=geojson;
+  area.value=data;
 
   document.body.appendChild(area);
 
@@ -1322,53 +1278,26 @@ bind('copy',async function(){
 
   area.remove();
 
-  setStatus(
-   ok
-    ?'Скопировано! GEOJSON готов.'
-    :'Не удалось скопировать. Проверь разрешения браузера.'
-  );
+  setStatus(ok?'GEOJSON скопирован.':'Ошибка копирования.');
 
  }
 
 });
 
-/* Ошибки */
-
-map.on('error',function(e){
-
- console.log('Map error:',e);
-
-});
-
-/* Масштаб */
-
-map.on('zoomend',function(){
-
- renderArrows();
-
- if(!drawing&&!finished&&!selected){
-
-  setStatus(
-   'Масштаб: '+map.getZoom().toFixed(1)
-  );
-
- }
-
-});
-
-/* Добавление точек территории */
+/* ================= РИСОВАНИЕ ТЕРРИТОРИИ ================= */
 
 map.on('click',function(e){
 
  if(!drawing||finished)return;
 
- points.push([
-  e.lngLat.lng,
-  e.lngLat.lat
- ]);
+ points.push([e.lngLat.lng,e.lngLat.lat]);
 
  updateDrawing();
 
+});
+
+map.on('error',function(e){
+ console.log(e);
 });
 
 </script>
