@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -5,15 +6,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>GRODNO DRIVE — карта</title>
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Arial}
 #map{position:absolute;inset:0}
-.panel{position:absolute;z-index:1000;top:8px;left:8px;right:8px;background:white;padding:10px;border-radius:12px;box-shadow:0 2px 10px #0004;touch-action:manipulation;max-height:70vh;overflow:auto}
+
+.panel{
+ position:absolute;z-index:1000;top:8px;left:8px;right:8px;
+ background:white;padding:10px;border-radius:12px;
+ box-shadow:0 2px 10px #0004;touch-action:manipulation;
+ max-height:70vh;overflow:auto
+}
 .title{font-weight:bold;font-size:15px;margin-bottom:4px}
 #status{font-size:13px;color:#444;margin-bottom:8px}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
-button,select{border:0;border-radius:8px;padding:11px 12px;background:#1769d2;color:white;font-size:13px;font-weight:bold;touch-action:manipulation}
+button,select{
+ border:0;border-radius:8px;padding:11px 12px;
+ background:#1769d2;color:white;font-size:13px;
+ font-weight:bold;touch-action:manipulation
+}
 select{background:#333;flex:1;min-width:0}
 button:disabled{opacity:.35}
 button.on{outline:3px solid #ffd400}
@@ -29,18 +41,71 @@ button.on{outline:3px solid #ffd400}
 .sep{border-top:1px solid #ddd;margin:8px 0}
 .sub{font-size:12px;font-weight:bold;color:#222;margin:4px 0}
 .help{font-size:12px;color:#555;margin-top:6px;line-height:1.4}
-.panel.collapsed .row:not(.keep),.panel.collapsed .help,.panel.collapsed .title,.panel.collapsed .sep,.panel.collapsed .sub{display:none}
+.panel.collapsed .row:not(.keep),
+.panel.collapsed .help,
+.panel.collapsed .title,
+.panel.collapsed .sep,
+.panel.collapsed .sub{display:none}
 .panel.collapsed{padding:6px}
 .panel.collapsed #status{margin-bottom:6px}
 
-/* Стрелки-маркеры */
-.arrow-marker{width:0;height:0;cursor:grab;touch-action:none}
-.arrow-marker svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:auto}
-.arrow-marker.sel svg{filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 4px #fff)}
+/* Слой стрелок */
+#arrowLayer{
+ position:absolute;
+ inset:0;
+ z-index:20;
+ pointer-events:none;
+ overflow:hidden;
+}
+#arrowSvg{
+ position:absolute;
+ inset:0;
+ width:100%;
+ height:100%;
+ overflow:visible;
+ pointer-events:none;
+}
+.arrow-base{
+ width:16px;
+ height:16px;
+ border-radius:50%;
+ border:3px solid white;
+ background:#1769d2;
+ box-shadow:0 1px 5px #0009;
+ cursor:grab;
+ touch-action:none;
+}
+.arrow-base:active{cursor:grabbing}
+.arrow-handle{
+ position:absolute;
+ width:20px;
+ height:20px;
+ border-radius:50%;
+ background:white;
+ border:3px solid #1769d2;
+ transform:translate(-50%,-50%);
+ pointer-events:auto;
+ touch-action:none;
+ cursor:grab;
+ box-shadow:0 1px 6px #0008;
+ z-index:30;
+}
+.arrow-handle.tip{border-color:#e62222}
+.arrow-handle.control{
+ width:16px;
+ height:16px;
+ border-color:#ff9800;
+}
+.arrow-handle:active{transform:translate(-50%,-50%) scale(1.15)}
 </style>
 </head>
+
 <body>
 <div id="map"></div>
+
+<div id="arrowLayer">
+ <svg id="arrowSvg"></svg>
+</div>
 
 <div class="panel" id="panel">
  <div class="title">GRODNO DRIVE</div>
@@ -71,13 +136,12 @@ button.on{outline:3px solid #ffd400}
   <button id="arrDel" type="button" class="gray" disabled>УДАЛИТЬ</button>
   <button id="arrClear" type="button" class="gray">ВСЕ СТРЕЛКИ ПРОЧЬ</button>
  </div>
+
  <div class="row" id="arrCtl" style="display:none">
   <button id="arrBigger" type="button" class="gray">БОЛЬШЕ</button>
   <button id="arrSmaller" type="button" class="gray">МЕНЬШЕ</button>
   <button id="arrLeft" type="button" class="gray">↶ ВЛЕВО</button>
   <button id="arrRight" type="button" class="gray">ВПРАВО ↷</button>
-  <button id="arrCurveL" type="button" class="gray">ИЗГИБ ←</button>
-  <button id="arrCurveR" type="button" class="gray">ИЗГИБ →</button>
  </div>
 
  <div class="sep"></div>
@@ -89,35 +153,62 @@ button.on{outline:3px solid #ffd400}
   <button id="toggle" type="button">СВЕРНУТЬ ПАНЕЛЬ</button>
  </div>
 
- <div class="help">Стрелка: нажми «+ ЗЕЛЁНАЯ» или «+ КРАСНАЯ», она появится в центре экрана. Тащи пальцем, чтобы переместить. Чтобы покрутить, нажми на неё и жми ↶ ↷, или крути двумя пальцами прямо по ней. Размер: БОЛЬШЕ / МЕНЬШЕ или щипок двумя пальцами по стрелке. Карту при этом можно не вращать.</div>
+ <div class="help">
+  Стрелка: нажми «+ ЗЕЛЁНАЯ» или «+ КРАСНАЯ».
+  Синяя центральная точка перемещает стрелку.
+  Красная ручка на кончике меняет направление и длину.
+  Оранжевая ручка посередине меняет изгиб.
+  Если средняя ручка находится на прямой линии,
+  стрелка будет прямой.
+  Размер можно менять кнопками БОЛЬШЕ / МЕНЬШЕ.
+ </div>
 </div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+
 <script>
 const statusBox=document.getElementById('status');
-function setStatus(t){statusBox.textContent=t;}
 
-// Bing отдаёт тайлы по quadkey, MapLibre такого не умеет, поэтому свой протокол
+function setStatus(t){
+ statusBox.textContent=t;
+}
+
+/* ================= Bing ================= */
+
 maplibregl.addProtocol('bing',async function(params,abort){
  const m=params.url.match(/bing:\/\/(\d+)\/(\d+)\/(\d+)/);
  const z=+m[1],x=+m[2],y=+m[3];
+
  let q='';
+
  for(let i=z;i>0;i--){
-  let d=0;const mask=1<<(i-1);
+  let d=0;
+  const mask=1<<(i-1);
+
   if((x&mask)!==0)d+=1;
   if((y&mask)!==0)d+=2;
+
   q+=d;
  }
- const url='https://ecn.t'+((x+y)%4)+'.tiles.virtualearth.net/tiles/a'+q+'.jpeg?g=1';
+
+ const url='https://ecn.t'+((x+y)%4)+
+ '.tiles.virtualearth.net/tiles/a'+q+'.jpeg?g=1';
+
  const r=await fetch(url,{signal:abort.signal});
+
  if(!r.ok)throw new Error('bing '+r.status);
+
  return {data:await r.arrayBuffer()};
 });
 
+/* ================= Карта ================= */
+
 const map=new maplibregl.Map({
  container:'map',
+
  style:{
   version:8,
+
   sources:{
    google:{
     type:'raster',
@@ -127,25 +218,54 @@ const map=new maplibregl.Map({
      'https://mt2.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
      'https://mt3.google.com/vt/lyrs=s&x={x}&y={y}&z={z}'
     ],
-    tileSize:256,maxzoom:20,attribution:'© Google'
+    tileSize:256,
+    maxzoom:20,
+    attribution:'© Google'
    },
+
    bing:{
     type:'raster',
     tiles:['bing://{z}/{x}/{y}'],
-    tileSize:256,maxzoom:20,attribution:'© Microsoft Bing'
+    tileSize:256,
+    maxzoom:20,
+    attribution:'© Microsoft Bing'
    },
+
    esri:{
     type:'raster',
-    tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-    tileSize:256,maxzoom:17,attribution:'© Esri, Maxar, Earthstar Geographics'
+    tiles:[
+     'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+    ],
+    tileSize:256,
+    maxzoom:17,
+    attribution:'© Esri, Maxar, Earthstar Geographics'
    }
   },
+
   layers:[
-   {id:'google',type:'raster',source:'google',paint:{'raster-fade-duration':0}},
-   {id:'bing',type:'raster',source:'bing',layout:{visibility:'none'},paint:{'raster-fade-duration':0}},
-   {id:'esri',type:'raster',source:'esri',layout:{visibility:'none'},paint:{'raster-fade-duration':0}}
+   {
+    id:'google',
+    type:'raster',
+    source:'google',
+    paint:{'raster-fade-duration':0}
+   },
+   {
+    id:'bing',
+    type:'raster',
+    source:'bing',
+    layout:{visibility:'none'},
+    paint:{'raster-fade-duration':0}
+   },
+   {
+    id:'esri',
+    type:'raster',
+    source:'esri',
+    layout:{visibility:'none'},
+    paint:{'raster-fade-duration':0}
+   }
   ]
  },
+
  center:[23.856,53.674],
  zoom:16,
  minZoom:5,
@@ -155,36 +275,96 @@ const map=new maplibregl.Map({
  maxPitch:60
 });
 
-map.addControl(new maplibregl.NavigationControl(),'bottom-right');
+map.addControl(
+ new maplibregl.NavigationControl(),
+ 'bottom-right'
+);
 
 /* ================= Территория ================= */
-let drawing=false,finished=false,maskOn=true,mapReady=false;
+
+let drawing=false;
+let finished=false;
+let maskOn=true;
+let mapReady=false;
 let points=[];
 
-function emptyFC(){return {type:'FeatureCollection',features:[]};}
+function emptyFC(){
+ return {type:'FeatureCollection',features:[]};
+}
 
 function getFeature(){
  if(points.length===0)return null;
+
  const c=points.map(p=>[p[0],p[1]]);
  let g;
- if(finished&&points.length>=3){g={type:'Polygon',coordinates:[[...c,c[0]]]};}
- else if(points.length>=2){g={type:'LineString',coordinates:c};}
- else{g={type:'Point',coordinates:c[0]};}
- return {type:'Feature',properties:{kind:'territory',name:'Граница территории GRODNO DRIVE'},geometry:g};
+
+ if(finished&&points.length>=3){
+  g={
+   type:'Polygon',
+   coordinates:[[...c,c[0]]]
+  };
+ }else if(points.length>=2){
+  g={type:'LineString',coordinates:c};
+ }else{
+  g={type:'Point',coordinates:c[0]};
+ }
+
+ return {
+  type:'Feature',
+  properties:{
+   kind:'territory',
+   name:'Граница территории GRODNO DRIVE'
+  },
+  geometry:g
+ };
 }
+
 function drawingFC(){
  const f=getFeature();
- return f?{type:'FeatureCollection',features:[f]}:emptyFC();
+
+ return f
+  ?{type:'FeatureCollection',features:[f]}
+  :emptyFC();
 }
 
 function getMask(){
- if(!(finished&&maskOn&&points.length>=3))return emptyFC();
+ if(!(finished&&maskOn&&points.length>=3)){
+  return emptyFC();
+ }
+
  const ring=[...points,points[0]];
- return {type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[[-180,-85],[180,-85],[180,85],[-180,85],[-180,-85]],ring]}}]};
+
+ return {
+  type:'FeatureCollection',
+  features:[{
+   type:'Feature',
+   properties:{},
+   geometry:{
+    type:'Polygon',
+    coordinates:[[
+     [-180,-85],
+     [180,-85],
+     [180,85],
+     [-180,85],
+     [-180,-85]
+    ],ring]
+   }
+  }]
+ };
 }
 
 function getPointsFC(){
- return {type:'FeatureCollection',features:points.map(p=>({type:'Feature',properties:{},geometry:{type:'Point',coordinates:p}}))};
+ return {
+  type:'FeatureCollection',
+  features:points.map(p=>({
+   type:'Feature',
+   properties:{},
+   geometry:{
+    type:'Point',
+    coordinates:p
+   }
+  }))
+ };
 }
 
 function updateDrawing(){
@@ -193,298 +373,842 @@ function updateDrawing(){
   map.getSource('dots').setData(getPointsFC());
   map.getSource('mask').setData(getMask());
  }
- document.getElementById('undo').disabled=points.length===0||finished;
- document.getElementById('finish').disabled=points.length<3||finished;
+
+ document.getElementById('undo').disabled=
+  points.length===0||finished;
+
+ document.getElementById('finish').disabled=
+  points.length<3||finished;
+
  document.getElementById('mask').disabled=!finished;
- document.getElementById('mask').textContent=maskOn?'ПОКАЗАТЬ ВСЁ':'СКРЫТЬ ЛИШНЕЕ';
- if(finished){setStatus('Контур готов.');}
- else if(drawing){setStatus('Поставлено точек: '+points.length+'. Нажимай дальше по периметру.');}
+
+ document.getElementById('mask').textContent=
+  maskOn?'ПОКАЗАТЬ ВСЁ':'СКРЫТЬ ЛИШНЕЕ';
+
+ if(finished){
+  setStatus('Контур готов.');
+ }else if(drawing){
+  setStatus('Поставлено точек: '+points.length+
+   '. Нажимай дальше по периметру.');
+ }
 }
 
 map.on('load',function(){
- map.addSource('mask',{type:'geojson',data:emptyFC()});
- map.addSource('drawing',{type:'geojson',data:emptyFC()});
- map.addSource('dots',{type:'geojson',data:emptyFC()});
 
- map.addLayer({id:'outside-mask',type:'fill',source:'mask',paint:{'fill-color':'#000000','fill-opacity':1}});
- map.addLayer({id:'area-fill',type:'fill',source:'drawing',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#ff2525','fill-opacity':0.10}});
- map.addLayer({id:'area-line',type:'line',source:'drawing',paint:{'line-color':'#ff2020','line-width':4}});
- map.addLayer({id:'area-points',type:'circle',source:'dots',paint:{'circle-radius':7,'circle-color':'#ff2020','circle-stroke-color':'white','circle-stroke-width':2}});
+ map.addSource('mask',{
+  type:'geojson',
+  data:emptyFC()
+ });
+
+ map.addSource('drawing',{
+  type:'geojson',
+  data:emptyFC()
+ });
+
+ map.addSource('dots',{
+  type:'geojson',
+  data:emptyFC()
+ });
+
+ map.addLayer({
+  id:'outside-mask',
+  type:'fill',
+  source:'mask',
+  paint:{
+   'fill-color':'#000000',
+   'fill-opacity':1
+  }
+ });
+
+ map.addLayer({
+  id:'area-fill',
+  type:'fill',
+  source:'drawing',
+  filter:['==',['geometry-type'],'Polygon'],
+  paint:{
+   'fill-color':'#ff2525',
+   'fill-opacity':0.10
+  }
+ });
+
+ map.addLayer({
+  id:'area-line',
+  type:'line',
+  source:'drawing',
+  paint:{
+   'line-color':'#ff2020',
+   'line-width':4
+  }
+ });
+
+ map.addLayer({
+  id:'area-points',
+  type:'circle',
+  source:'dots',
+  paint:{
+   'circle-radius':7,
+   'circle-color':'#ff2020',
+   'circle-stroke-color':'white',
+   'circle-stroke-width':2
+  }
+ });
 
  mapReady=true;
- setStatus('Карта загружена. Если мутно, смени источник снимков.');
- updateDrawing();
-});
 
-map.on('click',function(e){
- if(!drawing||finished)return;
- points.push([e.lngLat.lng,e.lngLat.lat]);
+ setStatus('Карта загружена. Если мутно, смени источник снимков.');
+
  updateDrawing();
+ renderArrows();
 });
 
 /* ================= Стрелки ================= */
-// Каждая стрелка: {id,color,lng,lat,angle,scale,curve,marker,svg}
-// angle: градусы по часовой, 0 = вверх по экрану ПРИ bearing=0 (хранится относительно севера)
-// scale: 1 = базовый размер (90px длина)
+
+/*
+ Каждая стрелка содержит:
+ start   — основание
+ control — средняя ручка
+ tip     — кончик
+
+ Все координаты хранятся в географических координатах.
+ Поэтому стрелки остаются привязанными к местности.
+*/
+
+const arrowLayer=document.getElementById('arrowLayer');
+const arrowSvg=document.getElementById('arrowSvg');
+
 let arrows=[];
 let selected=null;
 let arrowId=0;
-const BASE_LEN=90;
 
-function arrowSVG(a){
- const L=BASE_LEN*a.scale;
- const W=Math.max(8,14*a.scale);      // толщина линии
- const H=Math.max(20,36*a.scale);     // длина наконечника
- const HW=Math.max(18,34*a.scale);    // ширина наконечника
- const col=a.color==='green'?'#19c24a':'#e62222';
- const bend=a.curve*L*0.35;           // боковое смещение изгиба
- // стрелка идёт из (0,0) вверх до (0,-L)
- const tipY=-L;
- const baseY=-L+H;
- const path='M 0 0 Q '+bend+' '+(-L/2)+' 0 '+baseY;
- // наконечник направлен вверх, с поворотом по касательной в конце
- const tx=0-bend*0.0;                // касательная в конце: от контрольной точки к концу
- const dx=0-bend, dy=baseY-(-L/2);
- const ang=Math.atan2(dx,-dy)*180/Math.PI; // отклонение от вертикали
- return '<svg width="1" height="1" viewBox="0 0 1 1" style="overflow:visible">'+
-  '<g>'+
-  '<path d="'+path+'" fill="none" stroke="#fff" stroke-width="'+(W+6)+'" stroke-linecap="round" opacity=".85"/>'+
-  '<path d="'+path+'" fill="none" stroke="'+col+'" stroke-width="'+W+'" stroke-linecap="round"/>'+
-  '<g transform="translate(0,'+baseY+') rotate('+(-ang)+')">'+
-   '<polygon points="'+(-HW/2)+',0 '+(HW/2)+',0 0,'+(-H)+'" fill="#fff" opacity=".85" transform="scale(1.18)"/>'+
-   '<polygon points="'+(-HW/2)+',0 '+(HW/2)+',0 0,'+(-H)+'" fill="'+col+'"/>'+
-  '</g>'+
-  '</g></svg>';
+function project(p){
+ return map.project([p.lng,p.lat]);
 }
 
-function applyArrow(a){
- // поворот относительно карты: учитываем поворот самой карты, чтобы стрелка стояла на земле
- const rot=a.angle-map.getBearing();
- a.el.style.transform='';
- a.svgWrap.style.transform='rotate('+rot+'deg)';
- a.svgWrap.innerHTML=arrowSVG(a);
- a.el.classList.toggle('sel',selected===a);
+function unproject(x,y){
+ const p=map.unproject([x,y]);
+
+ return {
+  lng:p.lng,
+  lat:p.lat
+ };
 }
 
-function refreshAll(){
- arrows.forEach(applyArrow);
- updateArrowUI();
-}
+function createArrow(color,lng,lat){
 
-function updateArrowUI(){
- document.getElementById('arrDel').disabled=!selected;
- document.getElementById('arrCtl').style.display=selected?'flex':'none';
-}
+ const s=map.project([lng,lat]);
 
-function select(a){
- selected=a;
- refreshAll();
- if(a)setStatus('Стрелка выбрана. Можно крутить, менять размер, изгиб, удалять.');
-}
+ const a={
+  id:++arrowId,
+  color:color,
 
-function createArrow(color,lng,lat,angle,scale,curve){
- const a={id:++arrowId,color:color,angle:angle||0,scale:scale||1,curve:curve||0,lng:lng,lat:lat};
- const el=document.createElement('div');
- el.className='arrow-marker';
- const wrap=document.createElement('div');
- wrap.style.position='absolute';
- wrap.style.left='0';wrap.style.top='0';
- wrap.style.transformOrigin='0 0';
- el.appendChild(wrap);
- a.el=el;a.svgWrap=wrap;
- a.marker=new maplibregl.Marker({element:el,draggable:true,anchor:'center'})
-  .setLngLat([lng,lat]).addTo(map);
- a.marker.on('dragend',function(){
-  const ll=a.marker.getLngLat();a.lng=ll.lng;a.lat=ll.lat;
+  start:{lng,lat},
+
+  tip:unproject(s.x,s.y-100),
+
+  control:unproject(s.x,s.y-50),
+
+  scale:1,
+
+  marker:null,
+  tipHandle:null,
+  controlHandle:null
+ };
+
+ // Центральная точка
+ const base=document.createElement('div');
+ base.className='arrow-base';
+
+ a.marker=new maplibregl.Marker({
+  element:base,
+  draggable:true,
+  anchor:'center'
+ })
+ .setLngLat([lng,lat])
+ .addTo(map);
+
+ a.marker.on('dragstart',function(){
+  selectArrow(a);
  });
- a.marker.on('dragstart',function(){select(a);});
 
- // тап = выбрать
- el.addEventListener('click',function(ev){ev.stopPropagation();select(a);});
+ a.marker.on('drag',function(){
+  const p=a.marker.getLngLat();
 
- // жесты двумя пальцами по самой стрелке: вращение и масштаб
- let g=null;
- el.addEventListener('touchstart',function(ev){
-  if(ev.touches.length===2){
-   ev.stopPropagation();
-   select(a);
-   const t0=ev.touches[0],t1=ev.touches[1];
-   g={d:Math.hypot(t1.clientX-t0.clientX,t1.clientY-t0.clientY),
-      ang:Math.atan2(t1.clientY-t0.clientY,t1.clientX-t0.clientX)*180/Math.PI,
-      a0:a.angle,s0:a.scale};
-   a.marker.setDraggable(false);
-   map.dragPan.disable();map.touchZoomRotate.disable();
-  }
- },{passive:true});
- el.addEventListener('touchmove',function(ev){
-  if(g&&ev.touches.length===2){
-   ev.preventDefault();ev.stopPropagation();
-   const t0=ev.touches[0],t1=ev.touches[1];
-   const d=Math.hypot(t1.clientX-t0.clientX,t1.clientY-t0.clientY);
-   const ang=Math.atan2(t1.clientY-t0.clientY,t1.clientX-t0.clientX)*180/Math.PI;
-   a.angle=g.a0+(ang-g.ang);
-   a.scale=Math.min(8,Math.max(0.2,g.s0*(d/g.d)));
-   applyArrow(a);
-  }
- },{passive:false});
- function endG(){
-  if(g){
-   g=null;
-   a.marker.setDraggable(true);
-   map.dragPan.enable();map.touchZoomRotate.enable();
-  }
- }
- el.addEventListener('touchend',endG,{passive:true});
- el.addEventListener('touchcancel',endG,{passive:true});
+  a.start={
+   lng:p.lng,
+   lat:p.lat
+  };
+
+  renderArrows();
+ });
+
+ base.addEventListener('click',function(e){
+  e.stopPropagation();
+  selectArrow(a);
+ });
+
+ // Ручка наконечника
+ a.tipHandle=createHandle('tip',a);
+
+ // Ручка изгиба
+ a.controlHandle=createHandle('control',a);
 
  arrows.push(a);
- select(a);
+
+ selectArrow(a);
+
+ renderArrows();
+
  return a;
 }
 
-function addArrow(color){
- const c=map.getCenter();
- // масштаб стрелки подгоняем под текущий зум, чтобы сразу была видна
- createArrow(color,c.lng,c.lat,0,1,0);
+function createHandle(type,a){
+
+ const el=document.createElement('div');
+
+ el.className='arrow-handle '+type;
+
+ arrowLayer.appendChild(el);
+
+ let dragging=false;
+
+ el.addEventListener('pointerdown',function(e){
+
+  e.preventDefault();
+  e.stopPropagation();
+
+  dragging=true;
+
+  selectArrow(a);
+
+  map.dragPan.disable();
+
+  if(map.touchZoomRotate){
+   map.touchZoomRotate.disable();
+  }
+
+  el.setPointerCapture(e.pointerId);
+ });
+
+ el.addEventListener('pointermove',function(e){
+
+  if(!dragging)return;
+
+  e.preventDefault();
+  e.stopPropagation();
+
+  const rect=map.getContainer().getBoundingClientRect();
+
+  const x=e.clientX-rect.left;
+  const y=e.clientY-rect.top;
+
+  const p=unproject(x,y);
+
+  if(type==='tip'){
+   a.tip=p;
+  }
+
+  if(type==='control'){
+   a.control=p;
+  }
+
+  renderArrows();
+ });
+
+ function stop(e){
+
+  if(!dragging)return;
+
+  dragging=false;
+
+  map.dragPan.enable();
+
+  if(map.touchZoomRotate){
+   map.touchZoomRotate.enable();
+  }
+ }
+
+ el.addEventListener('pointerup',stop);
+ el.addEventListener('pointercancel',stop);
+
+ return el;
 }
 
-// при вращении карты стрелки остаются стоять на земле
-map.on('rotate',function(){arrows.forEach(applyArrow);});
-// тап по карте снимает выделение
+/* Выбор стрелки */
+
+function selectArrow(a){
+
+ selected=a;
+
+ arrows.forEach(x=>{
+  x.marker.getElement().style.borderColor=
+   x===selected?'#ffd400':'white';
+ });
+
+ updateArrowUI();
+ renderArrows();
+
+ if(a){
+  setStatus('Стрелка выбрана. Перетаскивай ручки.');
+ }
+}
+
+/* Рисование стрелок */
+
+function renderArrows(){
+
+ if(!map.loaded())return;
+
+ const rect=map.getContainer().getBoundingClientRect();
+
+ arrowSvg.setAttribute(
+  'viewBox',
+  '0 0 '+rect.width+' '+rect.height
+ );
+
+ arrowSvg.setAttribute('width',rect.width);
+ arrowSvg.setAttribute('height',rect.height);
+
+ let html='';
+
+ arrows.forEach(a=>{
+
+  const s=project(a.start);
+  const t=project(a.tip);
+  const c=project(a.control);
+
+  const col=a.color==='green'
+   ?'#19c24a'
+   :'#e62222';
+
+  // Касательная в конце кривой
+  let dx=t.x-c.x;
+  let dy=t.y-c.y;
+
+  let len=Math.hypot(dx,dy);
+
+  if(len<0.01){
+   dx=t.x-s.x;
+   dy=t.y-s.y;
+   len=Math.hypot(dx,dy)||1;
+  }
+
+  dx/=len;
+  dy/=len;
+
+  // Размер наконечника
+  const head=12*a.scale;
+  const half=5.5*a.scale;
+
+  // Основание наконечника
+  const bx=t.x-dx*head;
+  const by=t.y-dy*head;
+
+  const px=-dy*half;
+  const py=dx*half;
+
+  // Линия заканчивается у основания наконечника
+  const d=
+   'M '+s.x+' '+s.y+
+   ' Q '+c.x+' '+c.y+
+   ' '+bx+' '+by;
+
+  html+=`
+   <path
+    d="${d}"
+    fill="none"
+    stroke="#ffffff"
+    stroke-width="${a.scale*5}"
+    stroke-linecap="round"
+    stroke-linejoin="round"/>
+
+   <path
+    d="${d}"
+    fill="none"
+    stroke="${col}"
+    stroke-width="${a.scale*2.5}"
+    stroke-linecap="round"
+    stroke-linejoin="round"/>
+
+   <polygon
+    points="
+     ${t.x},${t.y}
+     ${bx+px},${by+py}
+     ${bx-px},${by-py}
+    "
+    fill="#ffffff"/>
+
+   <polygon
+    points="
+     ${t.x},${t.y}
+     ${bx+px*.78},${by+py*.78}
+     ${bx-px*.78},${by-py*.78}
+    "
+    fill="${col}"/>
+  `;
+
+ });
+
+ arrowSvg.innerHTML=html;
+
+ // Показываем ручки только у выбранной стрелки
+ arrows.forEach(a=>{
+
+  if(a!==selected){
+   a.tipHandle.style.display='none';
+   a.controlHandle.style.display='none';
+   return;
+  }
+
+  a.tipHandle.style.display='block';
+  a.controlHandle.style.display='block';
+
+  const t=project(a.tip);
+  const c=project(a.control);
+
+  a.tipHandle.style.left=t.x+'px';
+  a.tipHandle.style.top=t.y+'px';
+
+  a.controlHandle.style.left=c.x+'px';
+  a.controlHandle.style.top=c.y+'px';
+ });
+}
+
+function updateArrowUI(){
+
+ document.getElementById('arrDel').disabled=!selected;
+
+ document.getElementById('arrCtl').style.display=
+  selected?'flex':'none';
+}
+
+/* Создание стрелки */
+
+function addArrow(color){
+
+ const c=map.getCenter();
+
+ createArrow(color,c.lng,c.lat);
+}
+
+/* Удаление */
+
+function deleteSelectedArrow(){
+
+ if(!selected)return;
+
+ const a=selected;
+
+ a.marker.remove();
+ a.tipHandle.remove();
+ a.controlHandle.remove();
+
+ arrows=arrows.filter(x=>x!==a);
+
+ selected=null;
+
+ renderArrows();
+ updateArrowUI();
+
+ setStatus('Стрелка удалена.');
+}
+
+/* Изменение размера */
+
+function resizeArrow(factor){
+
+ if(!selected)return;
+
+ const a=selected;
+
+ const s=project(a.start);
+ const t=project(a.tip);
+ const c=project(a.control);
+
+ const nt=unproject(
+  s.x+(t.x-s.x)*factor,
+  s.y+(t.y-s.y)*factor
+ );
+
+ const nc=unproject(
+  s.x+(c.x-s.x)*factor,
+  s.y+(c.y-s.y)*factor
+ );
+
+ a.tip=nt;
+ a.control=nc;
+
+ a.scale=Math.max(
+  0.5,
+  Math.min(3,a.scale*factor)
+ );
+
+ renderArrows();
+}
+
+/* Поворот */
+
+function rotateArrow(degrees){
+
+ if(!selected)return;
+
+ const a=selected;
+
+ const s=project(a.start);
+ const angle=degrees*Math.PI/180;
+
+ function rotate(p){
+
+  const x=p.x-s.x;
+  const y=p.y-s.y;
+
+  return unproject(
+   s.x+x*Math.cos(angle)-y*Math.sin(angle),
+   s.y+x*Math.sin(angle)+y*Math.cos(angle)
+  );
+ }
+
+ a.tip=rotate(project(a.tip));
+ a.control=rotate(project(a.control));
+
+ renderArrows();
+}
+
+/* Реакция на перемещение и масштаб карты */
+
+map.on('move',renderArrows);
+map.on('resize',renderArrows);
+map.on('rotate',renderArrows);
+map.on('pitch',renderArrows);
+
+/* Снятие выделения */
+
 map.on('click',function(){
+
  if(drawing&&!finished)return;
- if(selected){selected=null;refreshAll();}
+
+ if(selected){
+  selectArrow(null);
+  setStatus('Выделение снято.');
+ }
 });
 
 /* ================= Кнопки ================= */
+
 function bind(id,fn){
+
  const el=document.getElementById(id);
+
  let last=0;
+
  function handler(ev){
+
   ev.stopPropagation();
+
   const now=Date.now();
+
   if(now-last<250)return;
+
   last=now;
+
   if(el.disabled)return;
+
   if(ev.cancelable)ev.preventDefault();
+
   fn();
  }
+
  el.addEventListener('click',handler);
- el.addEventListener('touchend',handler,{passive:false});
+
+ el.addEventListener('touchend',function(ev){
+  if(ev.cancelable)ev.preventDefault();
+  handler(ev);
+ },{passive:false});
 }
 
 const panel=document.getElementById('panel');
-['mousedown','touchstart','pointerdown','dblclick','wheel'].forEach(function(n){
- panel.addEventListener(n,function(e){e.stopPropagation();},{passive:true});
+
+[
+ 'mousedown',
+ 'touchstart',
+ 'pointerdown',
+ 'dblclick',
+ 'wheel'
+].forEach(function(n){
+
+ panel.addEventListener(n,function(e){
+  e.stopPropagation();
+ },{passive:true});
 });
 
-document.getElementById('src').addEventListener('change',function(e){
- const v=e.target.value;
- ['google','bing','esri'].forEach(function(id){
-  map.setLayoutProperty(id,'visibility',id===v?'visible':'none');
- });
- setStatus('Источник снимков: '+v);
-});
+/* Источник снимков */
+
+document.getElementById('src').addEventListener(
+ 'change',
+ function(e){
+
+  const v=e.target.value;
+
+  ['google','bing','esri'].forEach(function(id){
+
+   map.setLayoutProperty(
+    id,
+    'visibility',
+    id===v?'visible':'none'
+   );
+
+  });
+
+  setStatus('Источник снимков: '+v);
+ }
+);
+
+/* Территория */
 
 bind('draw',function(){
- drawing=true;finished=false;maskOn=true;points=[];
- selected=null;refreshAll();
+
+ drawing=true;
+ finished=false;
+ maskOn=true;
+ points=[];
+
+ if(selected)selectArrow(null);
+
  map.getCanvas().style.cursor='crosshair';
+
  updateDrawing();
+
  setStatus('Режим рисования включён. Ставь точки по кругу.');
 });
 
 bind('undo',function(){
+
  if(points.length===0)return;
+
  points.pop();
+
  updateDrawing();
 });
 
 bind('finish',function(){
+
  if(points.length<3)return;
- finished=true;drawing=false;
+
+ finished=true;
+ drawing=false;
+
  map.getCanvas().style.cursor='';
+
  updateDrawing();
 });
 
 bind('clear',function(){
- points=[];drawing=false;finished=false;maskOn=true;
+
+ points=[];
+ drawing=false;
+ finished=false;
+ maskOn=true;
+
  map.getCanvas().style.cursor='';
+
  updateDrawing();
+
  setStatus('Рисунок очищен.');
 });
 
 bind('mask',function(){
+
  maskOn=!maskOn;
+
  updateDrawing();
 });
 
-bind('addGreen',function(){addArrow('green');});
-bind('addRed',function(){addArrow('red');});
+/* Добавление стрелок */
 
-bind('arrDel',function(){
- if(!selected)return;
- selected.marker.remove();
- arrows=arrows.filter(function(x){return x!==selected;});
- selected=null;
- refreshAll();
- setStatus('Стрелка удалена.');
+bind('addGreen',function(){
+ addArrow('green');
 });
 
+bind('addRed',function(){
+ addArrow('red');
+});
+
+/* Удаление стрелок */
+
+bind('arrDel',deleteSelectedArrow);
+
 bind('arrClear',function(){
- arrows.forEach(function(a){a.marker.remove();});
- arrows=[];selected=null;refreshAll();
+
+ arrows.forEach(function(a){
+
+  a.marker.remove();
+  a.tipHandle.remove();
+  a.controlHandle.remove();
+
+ });
+
+ arrows=[];
+ selected=null;
+
+ renderArrows();
+ updateArrowUI();
+
  setStatus('Все стрелки убраны.');
 });
 
-bind('arrBigger',function(){if(selected){selected.scale=Math.min(8,selected.scale*1.2);applyArrow(selected);}});
-bind('arrSmaller',function(){if(selected){selected.scale=Math.max(0.2,selected.scale/1.2);applyArrow(selected);}});
-bind('arrLeft',function(){if(selected){selected.angle-=15;applyArrow(selected);}});
-bind('arrRight',function(){if(selected){selected.angle+=15;applyArrow(selected);}});
-bind('arrCurveL',function(){if(selected){selected.curve=Math.max(-1.5,selected.curve-0.25);applyArrow(selected);}});
-bind('arrCurveR',function(){if(selected){selected.curve=Math.min(1.5,selected.curve+0.25);applyArrow(selected);}});
+/* Размер */
+
+bind('arrBigger',function(){
+ resizeArrow(1.2);
+});
+
+bind('arrSmaller',function(){
+ resizeArrow(1/1.2);
+});
+
+/* Поворот */
+
+bind('arrLeft',function(){
+ rotateArrow(-15);
+});
+
+bind('arrRight',function(){
+ rotateArrow(15);
+});
+
+/* Панель */
 
 bind('toggle',function(){
+
  const c=panel.classList.toggle('collapsed');
- document.getElementById('toggle').textContent=c?'РАЗВЕРНУТЬ ПАНЕЛЬ':'СВЕРНУТЬ ПАНЕЛЬ';
+
+ document.getElementById('toggle').textContent=
+  c?'РАЗВЕРНУТЬ ПАНЕЛЬ':'СВЕРНУТЬ ПАНЕЛЬ';
 });
 
-/* ================= Экспорт ================= */
+/* ================= Экспорт GEOJSON ================= */
+
 function exportAll(){
+
  const features=[];
- const t=getFeature();
- if(t)features.push(t);
+
+ const territory=getFeature();
+
+ if(territory){
+  features.push(territory);
+ }
+
  arrows.forEach(function(a){
+
   features.push({
+
    type:'Feature',
-   properties:{kind:'arrow',color:a.color,angle:Math.round(a.angle*10)/10,scale:Math.round(a.scale*100)/100,curve:a.curve,zoom:Math.round(map.getZoom()*100)/100},
-   geometry:{type:'Point',coordinates:[a.lng,a.lat]}
+
+   properties:{
+    kind:'arrow',
+    color:a.color,
+    scale:a.scale,
+    id:a.id
+   },
+
+   geometry:{
+    type:'LineString',
+
+    coordinates:[
+     [a.start.lng,a.start.lat],
+     [a.control.lng,a.control.lat],
+     [a.tip.lng,a.tip.lat]
+    ]
+   }
+
   });
+
  });
- return {type:'FeatureCollection',features:features};
+
+ return {
+  type:'FeatureCollection',
+  features:features
+ };
 }
 
+/* Копирование */
+
 bind('copy',async function(){
- const geojson=JSON.stringify(exportAll(),null,2);
+
+ const geojson=JSON.stringify(
+  exportAll(),
+  null,
+  2
+ );
+
  try{
+
   await navigator.clipboard.writeText(geojson);
-  setStatus('Скопировано! Пришли мне текст.');
+
+  setStatus('Скопировано! GEOJSON готов.');
+
  }catch(error){
+
   const area=document.createElement('textarea');
+
   area.value=geojson;
+
   document.body.appendChild(area);
+
   area.select();
-  document.execCommand('copy');
+
+  const ok=document.execCommand('copy');
+
   area.remove();
-  setStatus('Попробовал скопировать. Проверь буфер обмена.');
+
+  setStatus(
+   ok
+    ?'Скопировано! GEOJSON готов.'
+    :'Не удалось скопировать. Проверь разрешения браузера.'
+  );
+
  }
+
 });
 
-map.on('error',function(e){console.log('Map error:',e);});
+/* Ошибки карты */
+
+map.on('error',function(e){
+ console.log('Map error:',e);
+});
+
+/* Масштаб */
 
 map.on('zoomend',function(){
- if(!drawing&&!finished&&!selected){setStatus('Масштаб: '+map.getZoom().toFixed(1));}
+
+ if(!drawing&&!finished&&!selected){
+
+  setStatus(
+   'Масштаб: '+map.getZoom().toFixed(1)
+  );
+
+ }
+
 });
+
+/* Рисование территории */
+
+map.on('click',function(e){
+
+ if(!drawing||finished)return;
+
+ // Не добавляем точки при нажатии на панель
+ const target=e.originalEvent.target;
+
+ if(target.closest&&target.closest('.panel'))return;
+
+ points.push([
+  e.lngLat.lng,
+  e.lngLat.lat
+ ]);
+
+ updateDrawing();
+});
+
 </script>
 </body>
 </html>
