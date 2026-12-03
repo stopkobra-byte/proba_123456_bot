@@ -4,62 +4,49 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>GRODNO DRIVE — карта</title>
-
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
-
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Arial}
 #map{position:absolute;inset:0}
-
-.panel{
- position:absolute;z-index:5;top:12px;left:12px;right:12px;
- background:white;padding:12px;border-radius:12px;
- box-shadow:0 2px 10px #0004
-}
-.title{font-weight:bold;font-size:16px;margin-bottom:7px}
-#status{font-size:12px;color:#444;margin-bottom:9px}
-.buttons{display:flex;gap:6px;flex-wrap:wrap}
-button{
- border:0;border-radius:8px;padding:12px;
- background:#1769d2;color:white;font-size:13px;font-weight:bold
-}
-button:disabled{opacity:.4}
+.panel{position:absolute;z-index:1000;top:8px;left:8px;right:8px;background:white;padding:10px;border-radius:12px;box-shadow:0 2px 10px #0004;touch-action:manipulation}
+.title{font-weight:bold;font-size:15px;margin-bottom:4px}
+#status{font-size:13px;color:#444;margin-bottom:8px}
+.buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{border:0;border-radius:10px;padding:16px 8px;background:#1769d2;color:white;font-size:14px;font-weight:bold;touch-action:manipulation}
+button:disabled{opacity:.35}
+#draw{grid-column:1 / 3;background:#1769d2}
 #finish{background:#159447}
 #undo{background:#555}
 #clear{background:#b52b35}
-#copy{background:#111}
-.help{
- font-size:12px;color:#555;margin-top:8px;line-height:1.4
-}
+#mask{background:#7a3db8}
+#copy{grid-column:1 / 3;background:#111}
+#toggle{grid-column:1 / 3;background:#888;padding:10px}
+.help{font-size:12px;color:#555;margin-top:8px;line-height:1.4}
+.panel.collapsed .buttons button:not(#toggle),.panel.collapsed .help,.panel.collapsed .title{display:none}
+.panel.collapsed{padding:6px}
+.panel.collapsed #status{margin-bottom:6px}
 </style>
 </head>
-
 <body>
-
 <div id="map"></div>
 
-<div class="panel">
+<div class="panel" id="panel">
  <div class="title">GRODNO DRIVE</div>
  <div id="status">Загрузка спутниковой карты...</div>
-
  <div class="buttons">
-  <button id="draw">НАЧАТЬ РИСОВАТЬ</button>
-  <button id="undo" disabled>ОТМЕНИТЬ</button>
-  <button id="finish" disabled>ЗАВЕРШИТЬ</button>
-  <button id="clear">ОЧИСТИТЬ</button>
-  <button id="copy" disabled>КОПИРОВАТЬ GEOJSON</button>
+  <button id="draw" type="button">НАЧАТЬ РИСОВАТЬ</button>
+  <button id="undo" type="button" disabled>ОТМЕНИТЬ ТОЧКУ</button>
+  <button id="finish" type="button" disabled>ЗАВЕРШИТЬ</button>
+  <button id="clear" type="button">ОЧИСТИТЬ</button>
+  <button id="mask" type="button" disabled>ПОКАЗАТЬ ВСЁ</button>
+  <button id="copy" type="button" disabled>КОПИРОВАТЬ GEOJSON</button>
+  <button id="toggle" type="button">СВЕРНУТЬ ПАНЕЛЬ</button>
  </div>
-
- <div class="help">
-  Нажимай на карту по периметру нужной территории.
-  Красная линия соединит точки. Для вращения карты используй
-  два пальца.
- </div>
+ <div class="help">Нажимай на карту по периметру нужной территории. После «Завершить» всё лишнее за контуром станет чёрным. Для вращения карты используй два пальца.</div>
 </div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-
 <script>
 const statusBox=document.getElementById('status');
 
@@ -70,197 +57,153 @@ const map=new maplibregl.Map({
   sources:{
    satellite:{
     type:'raster',
-    tiles:[
-     'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-    ],
+    tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
     tileSize:256,
     minzoom:0,
-    maxzoom:19,
+    maxzoom:17,
     attribution:'© Esri, Maxar, Earthstar Geographics'
    }
   },
-  layers:[
-   {
-    id:'satellite',
-    type:'raster',
-    source:'satellite',
-    paint:{
-     'raster-fade-duration':0,
-     'raster-opacity':1
-    }
-   }
-  ]
+  layers:[{id:'satellite',type:'raster',source:'satellite',paint:{'raster-fade-duration':0,'raster-opacity':1}}]
  },
  center:[23.856,53.674],
- zoom:14,
+ zoom:15,
  minZoom:5,
- maxZoom:19,
- pitch:45,
- bearing:-15,
+ maxZoom:22,
+ pitch:0,
+ bearing:0,
  maxPitch:60
 });
 
-map.addControl(new maplibregl.NavigationControl());
+map.addControl(new maplibregl.NavigationControl(),'bottom-right');
 
-let drawing=false;
-let finished=false;
+let drawing=false, finished=false, maskOn=true, mapReady=false;
 let points=[];
 
+function emptyFC(){return {type:'FeatureCollection',features:[]};}
+
 function getFeature(){
- if(points.length===0)return {
-  type:'FeatureCollection',
-  features:[]
- };
-
- const coordinates=points.map(p=>[p[0],p[1]]);
-
- let geometry;
-
- if(finished && points.length>=3){
-  const closed=[...coordinates,coordinates[0]];
-  geometry={
-   type:'Polygon',
-   coordinates:[closed]
-  };
- }else if(points.length>=2){
-  geometry={
-   type:'LineString',
-   coordinates
-  };
- }else{
-  geometry={
-   type:'Point',
-   coordinates:coordinates[0]
-  };
- }
-
- return {
-  type:'FeatureCollection',
-  features:[{
-   type:'Feature',
-   properties:{name:'Граница территории GRODNO DRIVE'},
-   geometry
-  }]
- };
+ if(points.length===0)return emptyFC();
+ const c=points.map(p=>[p[0],p[1]]);
+ let g;
+ if(finished && points.length>=3){g={type:'Polygon',coordinates:[[...c,c[0]]]};}
+ else if(points.length>=2){g={type:'LineString',coordinates:c};}
+ else{g={type:'Point',coordinates:c[0]};}
+ return {type:'FeatureCollection',features:[{type:'Feature',properties:{name:'Граница территории GRODNO DRIVE'},geometry:g}]};
 }
 
+function getMask(){
+ if(!(finished && maskOn && points.length>=3))return emptyFC();
+ const ring=[...points,points[0]];
+ return {type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[[-180,-85],[180,-85],[180,85],[-180,85],[-180,-85]],ring]}}]};
+}
+
+function getPointsFC(){
+ return {type:'FeatureCollection',features:points.map(p=>({type:'Feature',properties:{},geometry:{type:'Point',coordinates:p}}))};
+}
+
+function setStatus(t){statusBox.textContent=t;}
+
 function updateDrawing(){
- const source=map.getSource('drawing');
-
- if(source){
-  source.setData(getFeature());
+ if(mapReady){
+  map.getSource('drawing').setData(getFeature());
+  map.getSource('dots').setData(getPointsFC());
+  map.getSource('mask').setData(getMask());
  }
-
- document.getElementById('undo').disabled=points.length===0;
- document.getElementById('finish').disabled=
-  points.length<3 || finished;
+ document.getElementById('undo').disabled=points.length===0 || finished;
+ document.getElementById('finish').disabled=points.length<3 || finished;
  document.getElementById('copy').disabled=!finished;
-
- if(finished){
-  statusBox.textContent='Контур готов. Нажми «КОПИРОВАТЬ GEOJSON».';
- }else if(drawing){
-  statusBox.textContent='Поставлено точек: '+points.length+
-   '. Нажимай дальше по периметру.';
- }
+ document.getElementById('mask').disabled=!finished;
+ document.getElementById('mask').textContent=maskOn?'ПОКАЗАТЬ ВСЁ':'СКРЫТЬ ЛИШНЕЕ';
+ if(finished){setStatus('Контур готов. Нажми «КОПИРОВАТЬ GEOJSON».');}
+ else if(drawing){setStatus('Поставлено точек: '+points.length+'. Нажимай дальше по периметру.');}
 }
 
 map.on('load',function(){
+ map.addSource('mask',{type:'geojson',data:emptyFC()});
+ map.addSource('drawing',{type:'geojson',data:emptyFC()});
+ map.addSource('dots',{type:'geojson',data:emptyFC()});
 
- map.addSource('drawing',{
-  type:'geojson',
-  data:getFeature()
- });
+ map.addLayer({id:'outside-mask',type:'fill',source:'mask',paint:{'fill-color':'#000000','fill-opacity':1}});
+ map.addLayer({id:'area-fill',type:'fill',source:'drawing',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#ff2525','fill-opacity':0.10}});
+ map.addLayer({id:'area-line',type:'line',source:'drawing',paint:{'line-color':'#ff2020','line-width':4}});
+ map.addLayer({id:'area-points',type:'circle',source:'dots',paint:{'circle-radius':7,'circle-color':'#ff2020','circle-stroke-color':'white','circle-stroke-width':2}});
 
- map.addLayer({
-  id:'area-fill',
-  type:'fill',
-  source:'drawing',
-  filter:['==',['geometry-type'],'Polygon'],
-  paint:{
-   'fill-color':'#ff2525',
-   'fill-opacity':0.16
-  }
- });
-
- map.addLayer({
-  id:'area-line',
-  type:'line',
-  source:'drawing',
-  paint:{
-   'line-color':'#ff2020',
-   'line-width':4
-  }
- });
-
- map.addLayer({
-  id:'area-points',
-  type:'circle',
-  source:'drawing',
-  paint:{
-   'circle-radius':6,
-   'circle-color':'#ff2020',
-   'circle-stroke-color':'white',
-   'circle-stroke-width':2
-  }
- });
-
- statusBox.textContent='Спутниковая карта загружена.';
-
+ mapReady=true;
+ setStatus('Спутниковая карта загружена. Нажми «НАЧАТЬ РИСОВАТЬ».');
+ updateDrawing();
 });
 
 map.on('click',function(e){
  if(!drawing || finished)return;
-
- points.push([
-  e.lngLat.lng,
-  e.lngLat.lat
- ]);
-
+ points.push([e.lngLat.lng,e.lngLat.lat]);
  updateDrawing();
 });
 
-document.getElementById('draw').onclick=function(){
- drawing=true;
- finished=false;
- points=[];
+function bind(id,fn){
+ const el=document.getElementById(id);
+ let last=0;
+ function handler(ev){
+  ev.stopPropagation();
+  const now=Date.now();
+  if(now-last<350)return;
+  last=now;
+  if(el.disabled)return;
+  if(ev.cancelable)ev.preventDefault();
+  fn();
+ }
+ el.addEventListener('click',handler);
+ el.addEventListener('touchend',handler,{passive:false});
+}
+
+const panel=document.getElementById('panel');
+['mousedown','touchstart','pointerdown','dblclick','wheel'].forEach(function(n){
+ panel.addEventListener(n,function(e){e.stopPropagation();},{passive:true});
+});
+
+bind('draw',function(){
+ drawing=true;finished=false;maskOn=true;points=[];
  map.getCanvas().style.cursor='crosshair';
  updateDrawing();
- statusBox.textContent='Режим рисования включён. Ставь точки по кругу.';
-};
+ setStatus('Режим рисования включён. Ставь точки по кругу.');
+});
 
-document.getElementById('undo').onclick=function(){
+bind('undo',function(){
  if(points.length===0)return;
  points.pop();
  updateDrawing();
-};
+});
 
-document.getElementById('finish').onclick=function(){
+bind('finish',function(){
  if(points.length<3)return;
-
- finished=true;
- drawing=false;
-
+ finished=true;drawing=false;
  map.getCanvas().style.cursor='';
  updateDrawing();
-};
+});
 
-document.getElementById('clear').onclick=function(){
- points=[];
- drawing=false;
- finished=false;
+bind('clear',function(){
+ points=[];drawing=false;finished=false;maskOn=true;
  map.getCanvas().style.cursor='';
  updateDrawing();
- statusBox.textContent='Рисунок очищен.';
-};
+ setStatus('Рисунок очищен.');
+});
 
-document.getElementById('copy').onclick=async function(){
+bind('mask',function(){
+ maskOn=!maskOn;
+ updateDrawing();
+});
+
+bind('toggle',function(){
+ const c=panel.classList.toggle('collapsed');
+ document.getElementById('toggle').textContent=c?'РАЗВЕРНУТЬ ПАНЕЛЬ':'СВЕРНУТЬ ПАНЕЛЬ';
+});
+
+bind('copy',async function(){
  if(!finished)return;
-
  const geojson=JSON.stringify(getFeature(),null,2);
-
  try{
   await navigator.clipboard.writeText(geojson);
-  statusBox.textContent='Координаты скопированы! Пришли мне текст.';
+  setStatus('Координаты скопированы! Пришли мне текст.');
  }catch(error){
   const area=document.createElement('textarea');
   area.value=geojson;
@@ -268,21 +211,15 @@ document.getElementById('copy').onclick=async function(){
   area.select();
   document.execCommand('copy');
   area.remove();
-  statusBox.textContent='Попробовал скопировать координаты. Проверь буфер обмена.';
+  setStatus('Попробовал скопировать координаты. Проверь буфер обмена.');
  }
-};
-
-map.on('error',function(e){
- console.log('Map error:',e);
- statusBox.textContent='Ошибка загрузки тайла. Подробности в консоли.';
 });
+
+map.on('error',function(e){console.log('Map error:',e);});
 
 map.on('zoomend',function(){
- if(!drawing && !finished){
-  statusBox.textContent='Масштаб: '+map.getZoom().toFixed(1);
- }
+ if(!drawing && !finished){setStatus('Масштаб: '+map.getZoom().toFixed(1));}
 });
-
 </script>
 </body>
 </html>
