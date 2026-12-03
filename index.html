@@ -57,11 +57,11 @@ const map=new maplibregl.Map({
   sources:{
    satellite:{
     type:'raster',
-    tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+    tiles:['https://mt0.google.com/vt/lyrs=s&x={x}&y={y}&z={z}','https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}','https://mt2.google.com/vt/lyrs=s&x={x}&y={y}&z={z}','https://mt3.google.com/vt/lyrs=s&x={x}&y={y}&z={z}'],
     tileSize:256,
     minzoom:0,
-    maxzoom:17,
-    attribution:'© Esri, Maxar, Earthstar Geographics'
+    maxzoom:20,
+    attribution:'© Google'
    }
   },
   layers:[{id:'satellite',type:'raster',source:'satellite',paint:{'raster-fade-duration':0,'raster-opacity':1}}]
@@ -69,7 +69,7 @@ const map=new maplibregl.Map({
  center:[23.856,53.674],
  zoom:15,
  minZoom:5,
- maxZoom:22,
+ maxZoom:23,
  pitch:0,
  bearing:0,
  maxPitch:60
