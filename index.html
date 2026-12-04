@@ -75,6 +75,47 @@ body.armed .arrow-hit{pointer-events:none}
 .arrow-handle.mid{width:24px;height:24px;background:#fff;border-color:currentColor}
 .arrow-handle.anchor{width:20px;height:20px}
 
+/* ФИЛЬТР ЦВЕТОВ НА КАРТЕ */
+#arrowFilters{
+ position:absolute;
+ z-index:40;
+ right:10px;
+ bottom:150px;
+ display:flex;
+ flex-direction:column;
+ gap:5px;
+ padding:5px;
+ border-radius:10px;
+ background:rgba(15,15,15,.72);
+ box-shadow:0 2px 8px #0006;
+}
+
+.filter-color{
+ width:29px;
+ height:29px;
+ min-width:29px;
+ min-height:29px;
+ padding:0;
+ border:2px solid white;
+ border-radius:6px;
+ opacity:.9;
+ box-shadow:0 1px 3px #0008;
+ flex:none;
+}
+
+.filter-color.active{
+ opacity:1;
+ outline:3px solid white;
+ transform:scale(1.08);
+}
+
+.filter-color.all{
+ background:#333;
+ color:white;
+ font-size:10px;
+ font-weight:bold;
+}
+
 .panel.collapsed{padding:7px}
 .panel.collapsed .title,
 .panel.collapsed .row:not(.keep),
@@ -91,6 +132,16 @@ body.armed .arrow-hit{pointer-events:none}
 <body>
 <div id="map"></div>
 <div id="arrowLayer"><svg id="arrowSvg"></svg></div>
+
+<!-- ФИЛЬТРЫ СТРЕЛОК НА КАРТЕ -->
+<div id="arrowFilters">
+ <button class="filter-color all active" data-color="all" title="Показать все">ВСЕ</button>
+ <button class="filter-color" data-color="green" style="background:#19c24a" title="Зелёные"></button>
+ <button class="filter-color" data-color="red" style="background:#e62222" title="Красные"></button>
+ <button class="filter-color" data-color="yellow" style="background:#f0c419" title="Жёлтые"></button>
+ <button class="filter-color" data-color="blue" style="background:#1769d2" title="Синие"></button>
+ <button class="filter-color" data-color="pink" style="background:#ed55a6" title="Розовые"></button>
+</div>
 
 <div class="panel" id="panel">
  <div class="title">GRODNO DRIVE</div>
@@ -160,6 +211,7 @@ body.armed .arrow-hit{pointer-events:none}
   Изменить цвет существующей стрелки: нажми на неё, затем выбери нужный цвет в блоке «Цвет выбранной стрелки».<br><br>
   Прерывистая линия: выбери стрелку и нажми «СДЕЛАТЬ ПРЕРЫВИСТОЙ». Повторное нажатие вернёт сплошную линию.<br><br>
   Большая точка на кончике меняет длину и направление. Белая точка меняет изгиб. Маленькая точка в начале перемещает стрелку целиком.<br><br>
+  Цветные квадратики справа фильтруют стрелки по цвету. Кнопка «ВСЕ» возвращает отображение всех стрелок.<br><br>
   Все стрелки сохраняются автоматически.
  </div>
 </div>
@@ -288,6 +340,9 @@ let arrowId=0;
 let armedColor=null;
 let drawingArrow=null;
 let editing=null;
+
+/* ТЕКУЩИЙ ФИЛЬТР */
+let activeArrowFilter='all';
 
 const STORAGE_KEY='grodno_drive_arrows_v3';
 
@@ -437,6 +492,7 @@ function createArrow(color,start,tip,control,width,save,dashed){
 
  a.elHit.addEventListener('pointerdown',function(e){
   if(armedColor)return;
+  if(activeArrowFilter!=='all'&&a.color!==activeArrowFilter)return;
   e.preventDefault();
   e.stopPropagation();
   if(selected!==a){selectArrow(a);return}
@@ -509,23 +565,31 @@ function renderArrows(){
   const col=colorOf(a.color);
   const dash=a.dashed?'10 8':'none';
 
+  /* ФИЛЬТР: НЕВЫБРАННЫЕ ЦВЕТА СТАНОВЯТСЯ ПРОЗРАЧНЫМИ */
+  const visible=activeArrowFilter==='all'||a.color===activeArrowFilter;
+  const opacity=visible?1:0.08;
+
   a.elHalo.setAttribute('d',g.d);
   a.elHalo.setAttribute('stroke','#fff');
   a.elHalo.setAttribute('stroke-opacity',a===selected?'0.95':'0.6');
   a.elHalo.setAttribute('stroke-width',String(a.width+(a===selected?5:2)));
   a.elHalo.setAttribute('stroke-dasharray',dash);
+  a.elHalo.setAttribute('opacity',String(opacity));
 
   a.elLine.setAttribute('d',g.d);
   a.elLine.setAttribute('stroke',col);
   a.elLine.setAttribute('stroke-width',String(a.width));
   a.elLine.setAttribute('stroke-dasharray',dash);
+  a.elLine.setAttribute('opacity',String(opacity));
 
   a.elHead.setAttribute('points',g.head);
   a.elHead.setAttribute('fill',col);
   a.elHead.setAttribute('stroke','#fff');
   a.elHead.setAttribute('stroke-width','1');
+  a.elHead.setAttribute('opacity',String(opacity));
 
   a.elHit.setAttribute('d',g.d);
+  a.elHit.style.pointerEvents=visible?'stroke':'none';
 
   a.hAnchor.style.color=col;
   a.hTip.style.color=col;
@@ -538,7 +602,7 @@ function renderArrows(){
   a.hMid.style.left=g.m.x+'px';
   a.hMid.style.top=g.m.y+'px';
 
-  const show=(a===selected&&!armedColor);
+  const show=(a===selected&&!armedColor&&visible);
   a.hAnchor.style.display=show?'block':'none';
   a.hTip.style.display=show?'block':'none';
   a.hMid.style.display=show?'block':'none';
@@ -635,6 +699,7 @@ function cancelDrawingArrow(){
 /* РЕДАКТИРОВАНИЕ */
 function beginEdit(e,a,type,captureEl){
  if(armedColor||!e.isPrimary)return;
+ if(activeArrowFilter!=='all'&&a.color!==activeArrowFilter)return;
  e.preventDefault();
  e.stopPropagation();
  if(selected!==a)selectArrow(a);
@@ -927,6 +992,41 @@ map.on('click',function(e){
  if(!armedColor&&selected)selectArrow(null);
 });
 
+/* ФИЛЬТРЫ ЦВЕТОВ */
+document.querySelectorAll('.filter-color').forEach(button=>{
+ button.addEventListener('click',function(e){
+  e.preventDefault();
+  e.stopPropagation();
+
+  const color=this.dataset.color;
+
+  activeArrowFilter=
+   activeArrowFilter===color&&color!=='all'
+    ?'all'
+    :color;
+
+  document.querySelectorAll('.filter-color').forEach(b=>{
+   b.classList.toggle(
+    'active',
+    b.dataset.color===activeArrowFilter
+   );
+  });
+
+  if(selected&&activeArrowFilter!=='all'&&
+     selected.color!==activeArrowFilter){
+   selectArrow(null);
+  }else{
+   renderArrows();
+  }
+
+  setStatus(
+   activeArrowFilter==='all'
+    ?'Показаны все стрелки.'
+    :'Выделены стрелки: '+colorNames[activeArrowFilter]+'. Остальные прозрачные.'
+  );
+ });
+});
+
 /* ЗАГРУЗКА КАРТЫ */
 map.on('load',function(){
  map.addSource('mask',{type:'geojson',data:emptyFC()});
@@ -964,9 +1064,10 @@ map.on('load',function(){
  loadArrows();
  updateDrawing();
  updateColorButtons();
+ renderArrows();
 });
 
 map.on('error',e=>console.log(e));
 </script>
 </body>
-</html>
+ </html>
