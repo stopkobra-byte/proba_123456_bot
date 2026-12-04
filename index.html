@@ -45,6 +45,9 @@ select{background:#333;flex:1;min-width:0}
 .arrow-tools{display:flex;gap:7px;flex-wrap:wrap}
 .arrow-tools button{flex:1;min-width:28%;min-height:43px;font-size:12px}
 button.active{outline:3px solid #222}
+.color-tools{display:flex;gap:7px;flex-wrap:wrap}
+.color-tools button{flex:1;min-width:28%;min-height:40px}
+.color-tools button:disabled{opacity:.3}
 
 #arrowLayer{
  position:absolute;inset:0;z-index:30;
@@ -76,6 +79,7 @@ body.armed .arrow-hit{pointer-events:none}
 .panel.collapsed .title,
 .panel.collapsed .row:not(.keep),
 .panel.collapsed .arrow-tools,
+.panel.collapsed .color-tools,
 .panel.collapsed .help,
 .panel.collapsed .sep,
 .panel.collapsed .sub{display:none}
@@ -110,7 +114,7 @@ body.armed .arrow-hit{pointer-events:none}
  </div>
 
  <div class="sep"></div>
- <div class="sub">Стрелки</div>
+ <div class="sub">Создать новую стрелку</div>
  <div class="arrow-tools">
   <button id="addGreen" class="green">ЗЕЛЁНАЯ</button>
   <button id="addRed" class="red">КРАСНАЯ</button>
@@ -119,7 +123,17 @@ body.armed .arrow-hit{pointer-events:none}
   <button id="addPink" class="pink">РОЗОВАЯ</button>
  </div>
 
- <div class="row" style="margin-top:6px">
+ <div class="sep"></div>
+ <div class="sub">Цвет выбранной стрелки</div>
+ <div class="color-tools">
+  <button id="colorGreen" class="green" disabled>ЗЕЛЁНЫЙ</button>
+  <button id="colorRed" class="red" disabled>КРАСНЫЙ</button>
+  <button id="colorYellow" class="yellow" disabled>ЖЁЛТЫЙ</button>
+  <button id="colorBlue" class="blue" disabled>СИНИЙ</button>
+  <button id="colorPink" class="pink" disabled>РОЗОВЫЙ</button>
+ </div>
+
+ <div class="row" style="margin-top:7px">
   <button id="arrDel" class="gray" disabled>УДАЛИТЬ</button>
   <button id="arrClear" class="gray">УБРАТЬ ВСЕ</button>
  </div>
@@ -142,9 +156,10 @@ body.armed .arrow-hit{pointer-events:none}
  </div>
 
  <div class="help">
-  Новая стрелка: нажми на цвет и протяни палец по карте от начала к концу. Кнопка остаётся включённой — можно рисовать следующие стрелки. Нажми цвет ещё раз, чтобы выключить режим рисования.<br><br>
-  Правка: выключи добавление и нажми на стрелку. Появятся точки управления. Большая точка на кончике растягивает и поворачивает стрелку. Белая точка меняет изгиб. Маленькая точка в начале двигает стрелку целиком.<br><br>
-  Чтобы сделать стрелку прерывистой, выбери её и нажми кнопку «СДЕЛАТЬ ПРЕРЫВИСТОЙ». Повторное нажатие вернёт сплошную линию.<br><br>
+  Новая стрелка: выбери цвет в верхнем блоке и протяни палец по карте от начала к концу. Нажми цвет ещё раз, чтобы выключить рисование.<br><br>
+  Изменить цвет существующей стрелки: нажми на неё, затем выбери нужный цвет в блоке «Цвет выбранной стрелки».<br><br>
+  Прерывистая линия: выбери стрелку и нажми «СДЕЛАТЬ ПРЕРЫВИСТОЙ». Повторное нажатие вернёт сплошную линию.<br><br>
+  Большая точка на кончике меняет длину и направление. Белая точка меняет изгиб. Маленькая точка в начале перемещает стрелку целиком.<br><br>
   Все стрелки сохраняются автоматически.
  </div>
 </div>
@@ -293,6 +308,14 @@ function colorOf(color){
  return colors[color]||'#19c24a';
 }
 
+const colorNames={
+ green:'Зелёный',
+ red:'Красный',
+ yellow:'Жёлтый',
+ blue:'Синий',
+ pink:'Розовый'
+};
+
 function project(p){return map.project([p.lng,p.lat])}
 function unproject(x,y){
  const p=map.unproject([x,y]);
@@ -426,17 +449,57 @@ function createArrow(color,start,tip,control,width,save,dashed){
  return a;
 }
 
+/* КНОПКИ ЦВЕТА ВЫБРАННОЙ СТРЕЛКИ */
+function updateColorButtons(){
+ const ids={
+  green:'colorGreen',
+  red:'colorRed',
+  yellow:'colorYellow',
+  blue:'colorBlue',
+  pink:'colorPink'
+ };
+
+ Object.keys(ids).forEach(color=>{
+  const button=document.getElementById(ids[color]);
+  button.disabled=!selected;
+  button.classList.toggle('active',!!selected&&selected.color===color);
+ });
+}
+
+function changeSelectedColor(color){
+ if(!selected){
+  setStatus('Сначала выбери стрелку на карте.');
+  return;
+ }
+
+ selected.color=color;
+
+ const col=colorOf(color);
+ selected.hAnchor.style.color=col;
+ selected.hTip.style.color=col;
+ selected.hMid.style.color=col;
+
+ updateColorButtons();
+ renderArrows();
+ saveArrows();
+
+ setStatus('Цвет выбранной стрелки изменён на: '+colorNames[color]+'.');
+}
+
 /* ВЫБОР И ОТРИСОВКА */
 function selectArrow(a){
  selected=a;
+
  document.getElementById('arrDel').disabled=!a;
  document.getElementById('arrCtl').style.display=a?'flex':'none';
 
  const styleButton=document.getElementById('arrStyle');
  if(a){
   styleButton.textContent=a.dashed?'СДЕЛАТЬ СПЛОШНОЙ':'СДЕЛАТЬ ПРЕРЫВИСТОЙ';
-  setStatus('Стрелка выбрана. Можно менять её форму и тип линии.');
+  setStatus('Стрелка выбрана. Можно менять её цвет и форму.');
  }
+
+ updateColorButtons();
  renderArrows();
 }
 
@@ -463,6 +526,10 @@ function renderArrows(){
   a.elHead.setAttribute('stroke-width','1');
 
   a.elHit.setAttribute('d',g.d);
+
+  a.hAnchor.style.color=col;
+  a.hTip.style.color=col;
+  a.hMid.style.color=col;
 
   a.hAnchor.style.left=g.s.x+'px';
   a.hAnchor.style.top=g.s.y+'px';
@@ -495,7 +562,7 @@ function renderArrows(){
  }
 }
 
-/* ПЕРЕКЛЮЧЕНИЕ СПЛОШНОЙ / ПРЕРЫВИСТОЙ */
+/* СПЛОШНАЯ / ПРЕРЫВИСТАЯ */
 function toggleArrowStyle(){
  if(!selected)return;
  selected.dashed=!selected.dashed;
@@ -527,17 +594,13 @@ function setArmed(color){
   selected=null;
   document.getElementById('arrDel').disabled=true;
   document.getElementById('arrCtl').style.display='none';
-  const names={
-   green:'Зелёная',
-   red:'Красная',
-   yellow:'Жёлтая',
-   blue:'Синяя',
-   pink:'Розовая'
-  };
-  setStatus(names[color]+' стрелка: протяни палец по карте от начала к концу.');
+  updateColorButtons();
+
+  setStatus('Выбрана новая стрелка: '+colorNames[color]+'. Протяни палец по карте.');
  }else{
   setStatus('Добавление выключено. Можно двигать карту и нажимать на стрелки.');
  }
+
  renderArrows();
 }
 
@@ -663,7 +726,7 @@ window.addEventListener('pointercancel',function(e){
  }
 });
 
-/* УПРАВЛЕНИЕ ВЫБРАННОЙ СТРЕЛКОЙ */
+/* УПРАВЛЕНИЕ СТРЕЛКОЙ */
 function scaleArrow(factor){
  if(!selected)return;
  const s=project(selected.start);
@@ -729,12 +792,21 @@ function bind(id,fn){
  });
 }
 
+/* Создание новых стрелок */
 bind('addGreen',()=>setArmed(armedColor==='green'?null:'green'));
 bind('addRed',()=>setArmed(armedColor==='red'?null:'red'));
 bind('addYellow',()=>setArmed(armedColor==='yellow'?null:'yellow'));
 bind('addBlue',()=>setArmed(armedColor==='blue'?null:'blue'));
 bind('addPink',()=>setArmed(armedColor==='pink'?null:'pink'));
 
+/* Изменение цвета выбранной стрелки */
+bind('colorGreen',()=>changeSelectedColor('green'));
+bind('colorRed',()=>changeSelectedColor('red'));
+bind('colorYellow',()=>changeSelectedColor('yellow'));
+bind('colorBlue',()=>changeSelectedColor('blue'));
+bind('colorPink',()=>changeSelectedColor('pink'));
+
+/* Остальные действия */
 bind('arrDel',deleteArrow);
 bind('arrClear',clearArrows);
 bind('arrStyle',toggleArrowStyle);
@@ -751,7 +823,7 @@ document.getElementById('src').addEventListener('change',function(){
  });
 });
 
-/* ТЕРРИТОРИЯ: КНОПКИ */
+/* ТЕРРИТОРИЯ */
 bind('draw',function(){
  setArmed(null);
  drawing=true;
@@ -891,6 +963,7 @@ map.on('load',function(){
  setStatus('Карта загружена.');
  loadArrows();
  updateDrawing();
+ updateColorButtons();
 });
 
 map.on('error',e=>console.log(e));
