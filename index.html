@@ -61,14 +61,14 @@ button.active{outline:3px solid #222}
  padding:0;border:2px solid white;border-radius:7px;opacity:.95;
 }
 .quick-color.active{outline:3px solid white;transform:scale(1.08)}
-.quick-dash{
+.quick-dash,.quick-cancel,.quick-add{
  width:36px;height:36px;min-width:36px;min-height:36px;
- padding:0;background:#333;border:2px solid white;font-size:17px;
+ padding:0;border:2px solid white;font-size:18px;
 }
-.quick-cancel{
- width:36px;height:36px;min-width:36px;min-height:36px;
- padding:0;background:#b52b35;border:2px solid white;font-size:18px;
-}
+.quick-dash{background:#333;font-size:17px}
+.quick-add{background:#1769d2;font-size:25px;line-height:1}
+.quick-add:disabled{opacity:.4}
+.quick-cancel{background:#b52b35;font-size:18px}
 
 #arrowLayer{
  position:absolute;inset:0;z-index:30;
@@ -142,6 +142,7 @@ body.armed #arrowSvg{pointer-events:none}
  <button class="quick-color" data-draw-color="yellow" style="background:#f0c419" title="Жёлтая стрелка"></button>
  <button class="quick-color" data-draw-color="blue" style="background:#1769d2" title="Синяя стрелка"></button>
  <button class="quick-color" data-draw-color="pink" style="background:#ed55a6" title="Розовая стрелка"></button>
+ <button id="quickAddPoint" class="quick-add" title="Добавить точку изгиба">＋</button>
  <button id="quickDash" class="quick-dash" title="Сплошная / прерывистая">┄</button>
  <button id="quickCancel" class="quick-cancel" title="Отменить рисование">✕</button>
 </div>
@@ -220,6 +221,7 @@ body.armed #arrowSvg{pointer-events:none}
  <div class="help">
   Для создания стрелки нажми цветной квадратик слева и протяни палец по карте от начала к концу. Нажми ✕, чтобы выключить рисование.<br><br>
   Кнопка ┄ слева переключает режим рисования сплошной или прерывистой стрелки.<br><br>
+  У новой стрелки есть три основные точки изгиба. Выбери стрелку и нажми ＋ слева, чтобы добавить дополнительные точки. Их можно перемещать пальцем.<br><br>
   Изменить цвет существующей стрелки: нажми на неё, затем выбери нужный цвет.<br><br>
   Большая точка на кончике меняет длину и направление. Белые точки вдоль стрелки меняют изгиб. Маленькая точка в начале перемещает стрелку целиком.<br><br>
   Цветные квадратики справа фильтруют стрелки по цвету.<br><br>
@@ -355,7 +357,9 @@ let newArrowDashed=false;
 let activeArrowFilter='all';
 
 const STORAGE_KEY='grodno_drive_arrows_v3';
-const CONTROL_COUNT=5;
+
+/* У НОВОЙ СТРЕЛКИ ТРИ ОСНОВНЫЕ ТОЧКИ */
+const CONTROL_COUNT=3;
 
 function sv(tag,attrs){
  const e=document.createElementNS(SVGNS,tag);
@@ -395,7 +399,7 @@ function setGestureLock(on){
  }
 }
 
-/* ПЕРЕВОД СТАРОЙ ТОЧКИ ИЗГИБА В ПЯТЬ ТОЧЕК */
+/* СОЗДАНИЕ ТРЁХ ОСНОВНЫХ ТОЧЕК */
 function makeControls(start,tip,oldControl){
  const s=project(start),t=project(tip);
  const result=[];
@@ -514,15 +518,43 @@ tmpG.appendChild(tmpHead);
 tmpG.style.display='none';
 arrowSvg.appendChild(tmpG);
 
+/* СОЗДАНИЕ РУЧКИ ДЛЯ ТОЧКИ */
+function makeHandle(a,kind,index){
+ const h=document.createElement('div');
+ h.className='arrow-handle '+kind;
+ h.style.color=colorOf(a.color);
+ arrowLayer.appendChild(h);
+
+ if(kind==='anchor'){
+  h.addEventListener('pointerdown',e=>beginEdit(e,a,'anchor',h));
+ }else if(kind==='tip'){
+  h.addEventListener('pointerdown',e=>beginEdit(e,a,'tip',h));
+ }else{
+  h.addEventListener('pointerdown',e=>beginEdit(e,a,'control',h,index));
+ }
+ return h;
+}
+
+/* СИНХРОНИЗАЦИЯ КОЛИЧЕСТВА ТОЧЕК НА ЭКРАНЕ */
+function syncArrowHandles(a){
+ while(a.handles.length<a.controls.length){
+  const i=a.handles.length;
+  a.handles.push(makeHandle(a,'mid',i));
+ }
+ while(a.handles.length>a.controls.length){
+  const h=a.handles.pop();
+  h.remove();
+ }
+}
+
 /* СОЗДАНИЕ СТРЕЛКИ */
 function createArrow(color,start,tip,control,width,save,dashed){
  let controls;
 
- if(Array.isArray(control)){
-  controls=control.map(p=>({lng:Number(p.lng),lat:Number(p.lat)}));
-  if(controls.length!==CONTROL_COUNT){
-   controls=makeControls(start,tip,null);
-  }
+ if(Array.isArray(control)&&control.length){
+  controls=control
+   .filter(p=>p&&Number.isFinite(Number(p.lng))&&Number.isFinite(Number(p.lat)))
+   .map(p=>({lng:Number(p.lng),lat:Number(p.lat)}));
  }else{
   controls=makeControls(start,tip,control);
  }
@@ -549,25 +581,8 @@ function createArrow(color,start,tip,control,width,save,dashed){
  a.g.appendChild(a.elHit);
  arrowSvg.insertBefore(a.g,tmpG);
 
- function mk(kind){
-  const d=document.createElement('div');
-  d.className='arrow-handle '+kind;
-  d.style.color=colorOf(color);
-  arrowLayer.appendChild(d);
-  return d;
- }
-
- a.hAnchor=mk('anchor');
- a.hTip=mk('tip');
-
- a.hAnchor.addEventListener('pointerdown',e=>beginEdit(e,a,'anchor',a.hAnchor));
- a.hTip.addEventListener('pointerdown',e=>beginEdit(e,a,'tip',a.hTip));
-
- a.controls.forEach((p,i)=>{
-  const h=mk('mid');
-  h.addEventListener('pointerdown',e=>beginEdit(e,a,'control',h,i));
-  a.handles.push(h);
- });
+ a.hAnchor=makeHandle(a,'anchor');
+ a.hTip=makeHandle(a,'tip');
 
  a.elHit.addEventListener('pointerdown',function(e){
   if(armedColor)return;
@@ -579,6 +594,7 @@ function createArrow(color,start,tip,control,width,save,dashed){
  });
 
  arrows.push(a);
+ syncArrowHandles(a);
  renderArrows();
  if(save)saveArrows();
  return a;
@@ -597,6 +613,7 @@ function updateColorButtons(){
  });
 }
 
+/* ОБНОВЛЕНИЕ ЦВЕТА */
 function changeSelectedColor(color){
  if(!selected){
   setStatus('Сначала выбери стрелку на карте.');
@@ -622,7 +639,7 @@ function selectArrow(a){
  if(a){
   document.getElementById('arrStyle').textContent=
    a.dashed?'СДЕЛАТЬ СПЛОШНОЙ':'СДЕЛАТЬ ПРЕРЫВИСТОЙ';
-  setStatus('Стрелка выбрана. Перетаскивай белые точки для изменения изгиба.');
+  setStatus('Стрелка выбрана. Перетаскивай белые точки для изменения изгиба. Кнопка ＋ добавляет новые точки.');
  }
  updateColorButtons();
  renderArrows();
@@ -631,6 +648,8 @@ function selectArrow(a){
 /* ОТРИСОВКА */
 function renderArrows(){
  arrows.forEach(a=>{
+  syncArrowHandles(a);
+
   const g=geom(a.start,a.tip,a.controls,a.width);
   const col=colorOf(a.color);
   const dash=a.dashed?'10 8':'none';
@@ -694,6 +713,59 @@ function renderArrows(){
  }
 }
 
+/* ДОБАВЛЕНИЕ ДОПОЛНИТЕЛЬНОЙ ТОЧКИ */
+function addControlPoint(){
+ if(armedColor){
+  setStatus('Сначала выключи режим рисования стрелки кнопкой ✕.');
+  return;
+ }
+ if(!selected){
+  setStatus('Сначала выбери стрелку на карте.');
+  return;
+ }
+
+ const a=selected;
+ const screenPoints=[
+  project(a.start),
+  ...a.controls.map(project),
+  project(a.tip)
+ ];
+
+ if(screenPoints.length<2)return;
+
+ /* Ищем самый длинный участок стрелки */
+ let longest=-1;
+ let segmentIndex=0;
+
+ for(let i=0;i<screenPoints.length-1;i++){
+  const p1=screenPoints[i];
+  const p2=screenPoints[i+1];
+  const distance=Math.hypot(p2.x-p1.x,p2.y-p1.y);
+
+  if(distance>longest){
+   longest=distance;
+   segmentIndex=i;
+  }
+ }
+
+ /* Новая точка ставится в середину самого длинного участка */
+ const p1=screenPoints[segmentIndex];
+ const p2=screenPoints[segmentIndex+1];
+ const middle=unproject(
+  (p1.x+p2.x)/2,
+  (p1.y+p2.y)/2
+ );
+
+ /* Вставляем точку в правильное место массива */
+ a.controls.splice(segmentIndex,0,middle);
+
+ syncArrowHandles(a);
+ renderArrows();
+ saveArrows();
+
+ setStatus('Дополнительная точка добавлена. Теперь перетащи её пальцем в нужное место.');
+}
+
 /* СТИЛЬ СТРЕЛКИ */
 function toggleArrowStyle(){
  if(!selected)return;
@@ -712,6 +784,7 @@ function updateQuickButtons(){
  });
  document.getElementById('quickDash').classList.toggle('active',newArrowDashed);
  document.getElementById('quickDash').textContent=newArrowDashed?'━':'┄';
+ document.getElementById('quickAddPoint').disabled=!selected||!!armedColor;
 }
 
 function setArmed(color){
@@ -745,6 +818,12 @@ document.querySelectorAll('[data-draw-color]').forEach(button=>{
   const color=this.dataset.drawColor;
   setArmed(armedColor===color?null:color);
  });
+});
+
+document.getElementById('quickAddPoint').addEventListener('click',function(e){
+ e.preventDefault();
+ e.stopPropagation();
+ addControlPoint();
 });
 
 document.getElementById('quickDash').addEventListener('click',function(e){
@@ -880,7 +959,9 @@ window.addEventListener('pointerup',function(e){
   }
 
   createArrow(d.color,d.start,d.tip,null,3,true,d.dashed);
-  setStatus('Стрелка сохранена. Выбери её, чтобы появились дополнительные точки.');
+  setArmed(null);
+  selectArrow(arrows[arrows.length-1]);
+  setStatus('Стрелка сохранена. У неё три основные точки. Кнопкой ＋ можно добавить дополнительные.');
   return;
  }
 
@@ -1060,7 +1141,6 @@ function exportAll(){
   const coordinates=[];
   const steps=100;
 
-  /* Вычисляем точки плавной линии */
   const screenPoints=[
    project(a.start),
    ...a.controls.map(project),
