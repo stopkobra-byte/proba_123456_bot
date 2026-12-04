@@ -49,6 +49,56 @@ button.active{outline:3px solid #222}
 .color-tools button{flex:1;min-width:28%;min-height:40px}
 .color-tools button:disabled{opacity:.3}
 
+/* СЛЕВА БЫСТРЫЙ ВЫБОР СТРЕЛОК */
+#quickArrows{
+ position:absolute;
+ z-index:80;
+ left:9px;
+ top:50%;
+ transform:translateY(-50%);
+ display:flex;
+ flex-direction:column;
+ gap:7px;
+ padding:7px;
+ border-radius:11px;
+ background:rgba(15,15,15,.78);
+ box-shadow:0 2px 8px #0007;
+}
+.quick-color{
+ width:36px;
+ height:36px;
+ min-width:36px;
+ min-height:36px;
+ padding:0;
+ border:2px solid white;
+ border-radius:7px;
+ opacity:.95;
+}
+.quick-color.active{
+ outline:3px solid white;
+ transform:scale(1.08);
+}
+.quick-dash{
+ width:36px;
+ height:36px;
+ min-width:36px;
+ min-height:36px;
+ padding:0;
+ background:#333;
+ border:2px solid white;
+ font-size:17px;
+}
+.quick-cancel{
+ width:36px;
+ height:36px;
+ min-width:36px;
+ min-height:36px;
+ padding:0;
+ background:#b52b35;
+ border:2px solid white;
+ font-size:18px;
+}
+
 #arrowLayer{
  position:absolute;inset:0;z-index:30;
  pointer-events:none;overflow:hidden;touch-action:none
@@ -62,6 +112,8 @@ button.active{outline:3px solid #222}
  pointer-events:stroke;cursor:pointer
 }
 body.armed .arrow-hit{pointer-events:none}
+/* При рисовании SVG не перехватывает касание карты */
+body.armed #arrowSvg{pointer-events:none}
 
 .arrow-handle{
  position:absolute;display:none;z-index:5;
@@ -89,33 +141,17 @@ body.armed .arrow-hit{pointer-events:none}
  background:rgba(15,15,15,.72);
  box-shadow:0 2px 8px #0006;
 }
-
 .filter-color{
- width:29px;
- height:29px;
- min-width:29px;
- min-height:29px;
- padding:0;
- border:2px solid white;
- border-radius:6px;
- opacity:.9;
- box-shadow:0 1px 3px #0008;
- flex:none;
+ width:29px;height:29px;min-width:29px;min-height:29px;
+ padding:0;border:2px solid white;border-radius:6px;
+ opacity:.9;box-shadow:0 1px 3px #0008;flex:none;
 }
-
 .filter-color.active{
- opacity:1;
- outline:3px solid white;
- transform:scale(1.08);
+ opacity:1;outline:3px solid white;transform:scale(1.08);
 }
-
 .filter-color.all{
- background:#333;
- color:white;
- font-size:10px;
- font-weight:bold;
+ background:#333;color:white;font-size:10px;font-weight:bold;
 }
-
 .panel.collapsed{padding:7px}
 .panel.collapsed .title,
 .panel.collapsed .row:not(.keep),
@@ -133,7 +169,18 @@ body.armed .arrow-hit{pointer-events:none}
 <div id="map"></div>
 <div id="arrowLayer"><svg id="arrowSvg"></svg></div>
 
-<!-- ФИЛЬТРЫ СТРЕЛОК НА КАРТЕ -->
+<!-- БЫСТРЫЙ ВЫБОР ЦВЕТА СЛЕВА -->
+<div id="quickArrows">
+ <button class="quick-color" data-draw-color="green" style="background:#19c24a" title="Зелёная стрелка"></button>
+ <button class="quick-color" data-draw-color="red" style="background:#e62222" title="Красная стрелка"></button>
+ <button class="quick-color" data-draw-color="yellow" style="background:#f0c419" title="Жёлтая стрелка"></button>
+ <button class="quick-color" data-draw-color="blue" style="background:#1769d2" title="Синяя стрелка"></button>
+ <button class="quick-color" data-draw-color="pink" style="background:#ed55a6" title="Розовая стрелка"></button>
+ <button id="quickDash" class="quick-dash" title="Сплошная / прерывистая">┄</button>
+ <button id="quickCancel" class="quick-cancel" title="Отменить рисование">✕</button>
+</div>
+
+<!-- ФИЛЬТРЫ СТРЕЛОК СПРАВА -->
 <div id="arrowFilters">
  <button class="filter-color all active" data-color="all" title="Показать все">ВСЕ</button>
  <button class="filter-color" data-color="green" style="background:#19c24a" title="Зелёные"></button>
@@ -186,7 +233,6 @@ body.armed .arrow-hit{pointer-events:none}
 
  <div class="row" style="margin-top:7px">
   <button id="arrDel" class="gray" disabled>УДАЛИТЬ</button>
-  <button id="arrClear" class="gray">УБРАТЬ ВСЕ</button>
  </div>
 
  <div class="row" id="arrCtl" style="display:none">
@@ -207,9 +253,9 @@ body.armed .arrow-hit{pointer-events:none}
  </div>
 
  <div class="help">
-  Новая стрелка: выбери цвет в верхнем блоке и протяни палец по карте от начала к концу. Нажми цвет ещё раз, чтобы выключить рисование.<br><br>
+  Для создания стрелки нажми цветной квадратик слева и протяни палец по карте от начала к концу. Нажми ✕, чтобы выключить рисование.<br><br>
+  Кнопка ┄ слева переключает режим рисования сплошной или прерывистой стрелки.<br><br>
   Изменить цвет существующей стрелки: нажми на неё, затем выбери нужный цвет в блоке «Цвет выбранной стрелки».<br><br>
-  Прерывистая линия: выбери стрелку и нажми «СДЕЛАТЬ ПРЕРЫВИСТОЙ». Повторное нажатие вернёт сплошную линию.<br><br>
   Большая точка на кончике меняет длину и направление. Белая точка меняет изгиб. Маленькая точка в начале перемещает стрелку целиком.<br><br>
   Цветные квадратики справа фильтруют стрелки по цвету. Кнопка «ВСЕ» возвращает отображение всех стрелок.<br><br>
   Все стрелки сохраняются автоматически.
@@ -340,10 +386,9 @@ let arrowId=0;
 let armedColor=null;
 let drawingArrow=null;
 let editing=null;
+let newArrowDashed=false;
 
-/* ТЕКУЩИЙ ФИЛЬТР */
 let activeArrowFilter='all';
-
 const STORAGE_KEY='grodno_drive_arrows_v3';
 
 function sv(tag,attrs){
@@ -514,7 +559,6 @@ function updateColorButtons(){
   blue:'colorBlue',
   pink:'colorPink'
  };
-
  Object.keys(ids).forEach(color=>{
   const button=document.getElementById(ids[color]);
   button.disabled=!selected;
@@ -527,25 +571,20 @@ function changeSelectedColor(color){
   setStatus('Сначала выбери стрелку на карте.');
   return;
  }
-
  selected.color=color;
-
  const col=colorOf(color);
  selected.hAnchor.style.color=col;
  selected.hTip.style.color=col;
  selected.hMid.style.color=col;
-
  updateColorButtons();
  renderArrows();
  saveArrows();
-
  setStatus('Цвет выбранной стрелки изменён на: '+colorNames[color]+'.');
 }
 
 /* ВЫБОР И ОТРИСОВКА */
 function selectArrow(a){
  selected=a;
-
  document.getElementById('arrDel').disabled=!a;
  document.getElementById('arrCtl').style.display=a?'flex':'none';
 
@@ -554,7 +593,6 @@ function selectArrow(a){
   styleButton.textContent=a.dashed?'СДЕЛАТЬ СПЛОШНОЙ':'СДЕЛАТЬ ПРЕРЫВИСТОЙ';
   setStatus('Стрелка выбрана. Можно менять её цвет и форму.');
  }
-
  updateColorButtons();
  renderArrows();
 }
@@ -564,8 +602,6 @@ function renderArrows(){
   const g=geom(a.start,a.tip,a.control,a.width);
   const col=colorOf(a.color);
   const dash=a.dashed?'10 8':'none';
-
-  /* ФИЛЬТР: НЕВЫБРАННЫЕ ЦВЕТА СТАНОВЯТСЯ ПРОЗРАЧНЫМИ */
   const visible=activeArrowFilter==='all'||a.color===activeArrowFilter;
   const opacity=visible?1:0.08;
 
@@ -618,6 +654,7 @@ function renderArrows(){
   tmpLine.setAttribute('d',g.d);
   tmpLine.setAttribute('stroke',col);
   tmpLine.setAttribute('stroke-width','3');
+  tmpLine.setAttribute('stroke-dasharray',drawingArrow.dashed?'10 8':'none');
   tmpHead.setAttribute('points',g.head);
   tmpHead.setAttribute('fill',col);
   tmpG.style.display='';
@@ -638,6 +675,14 @@ function toggleArrowStyle(){
 }
 
 /* РЕЖИМ ДОБАВЛЕНИЯ */
+function updateQuickButtons(){
+ document.querySelectorAll('[data-draw-color]').forEach(button=>{
+  button.classList.toggle('active',button.dataset.drawColor===armedColor);
+ });
+ document.getElementById('quickDash').classList.toggle('active',newArrowDashed);
+ document.getElementById('quickDash').textContent=newArrowDashed?'━':'┄';
+}
+
 function setArmed(color){
  armedColor=color;
  document.body.classList.toggle('armed',!!color);
@@ -649,7 +694,6 @@ function setArmed(color){
   blue:'addBlue',
   pink:'addPink'
  };
-
  Object.keys(buttons).forEach(key=>{
   document.getElementById(buttons[key]).classList.toggle('active',color===key);
  });
@@ -659,16 +703,45 @@ function setArmed(color){
   document.getElementById('arrDel').disabled=true;
   document.getElementById('arrCtl').style.display='none';
   updateColorButtons();
-
   setStatus('Выбрана новая стрелка: '+colorNames[color]+'. Протяни палец по карте.');
  }else{
   setStatus('Добавление выключено. Можно двигать карту и нажимать на стрелки.');
  }
-
+ updateQuickButtons();
  renderArrows();
 }
 
+/* ВЫБОР ЦВЕТА СЛЕВА */
+document.querySelectorAll('[data-draw-color]').forEach(button=>{
+ button.addEventListener('click',function(e){
+  e.preventDefault();
+  e.stopPropagation();
+  const color=this.dataset.drawColor;
+  setArmed(armedColor===color?null:color);
+ });
+});
+
+/* ПЕРЕКЛЮЧЕНИЕ ТИПА НОВОЙ СТРЕЛКИ */
+document.getElementById('quickDash').addEventListener('click',function(e){
+ e.preventDefault();
+ e.stopPropagation();
+ newArrowDashed=!newArrowDashed;
+ updateQuickButtons();
+ setStatus(newArrowDashed?'Новые стрелки будут прерывистыми.':'Новые стрелки будут сплошными.');
+});
+
+/* ОТМЕНА РИСОВАНИЯ */
+document.getElementById('quickCancel').addEventListener('click',function(e){
+ e.preventDefault();
+ e.stopPropagation();
+ if(drawingArrow)cancelDrawingArrow();
+ setArmed(null);
+});
+
 /* РИСОВАНИЕ СТРЕЛКИ */
+/* Событие перехватывается на карте раньше обработчиков MapLibre.
+   SVG также отключается на время рисования, поэтому можно начинать
+   стрелку даже прямо поверх другой стрелки. */
 map.getContainer().addEventListener('pointerdown',function(e){
  if(!armedColor)return;
  if(!e.isPrimary){
@@ -681,10 +754,18 @@ map.getContainer().addEventListener('pointerdown',function(e){
 
  e.preventDefault();
  e.stopPropagation();
+ e.stopImmediatePropagation();
 
  const p=screenPoint(e);
  const st=unproject(p.x,p.y);
- drawingArrow={color:armedColor,start:st,tip:st,pointer:e.pointerId};
+ drawingArrow={
+  color:armedColor,
+  dashed:newArrowDashed,
+  start:st,
+  tip:st,
+  pointer:e.pointerId
+ };
+
  setGestureLock(true);
  try{map.getCanvas().setPointerCapture(e.pointerId)}catch(err){}
  renderArrows();
@@ -766,7 +847,7 @@ window.addEventListener('pointerup',function(e){
    return;
   }
 
-  createArrow(d.color,d.start,d.tip,null,3,true,false);
+  createArrow(d.color,d.start,d.tip,null,3,true,d.dashed);
   setStatus('Стрелка сохранена. Можно рисовать следующую.');
   return;
  }
@@ -836,14 +917,6 @@ function deleteArrow(){
  setStatus('Стрелка удалена.');
 }
 
-function clearArrows(){
- arrows.slice().forEach(removeArrowObj);
- selected=null;
- selectArrow(null);
- saveArrows();
- setStatus('Все стрелки удалены.');
-}
-
 map.on('move',renderArrows);
 map.on('resize',renderArrows);
 
@@ -857,7 +930,7 @@ function bind(id,fn){
  });
 }
 
-/* Создание новых стрелок */
+/* Создание новых стрелок из панели */
 bind('addGreen',()=>setArmed(armedColor==='green'?null:'green'));
 bind('addRed',()=>setArmed(armedColor==='red'?null:'red'));
 bind('addYellow',()=>setArmed(armedColor==='yellow'?null:'yellow'));
@@ -873,7 +946,6 @@ bind('colorPink',()=>changeSelectedColor('pink'));
 
 /* Остальные действия */
 bind('arrDel',deleteArrow);
-bind('arrClear',clearArrows);
 bind('arrStyle',toggleArrowStyle);
 bind('arrStraight',straighten);
 bind('arrBigger',()=>scaleArrow(1.2));
@@ -999,17 +1071,13 @@ document.querySelectorAll('.filter-color').forEach(button=>{
   e.stopPropagation();
 
   const color=this.dataset.color;
-
   activeArrowFilter=
    activeArrowFilter===color&&color!=='all'
     ?'all'
     :color;
 
   document.querySelectorAll('.filter-color').forEach(b=>{
-   b.classList.toggle(
-    'active',
-    b.dataset.color===activeArrowFilter
-   );
+   b.classList.toggle('active',b.dataset.color===activeArrowFilter);
   });
 
   if(selected&&activeArrowFilter!=='all'&&
@@ -1064,6 +1132,7 @@ map.on('load',function(){
  loadArrows();
  updateDrawing();
  updateColorButtons();
+ updateQuickButtons();
  renderArrows();
 });
 
