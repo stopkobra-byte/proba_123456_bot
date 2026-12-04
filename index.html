@@ -61,13 +61,14 @@ button.active{outline:3px solid #222}
  padding:0;border:2px solid white;border-radius:7px;opacity:.95;
 }
 .quick-color.active{outline:3px solid white;transform:scale(1.08)}
-.quick-dash,.quick-cancel,.quick-add{
+.quick-dash,.quick-cancel,.quick-add,.quick-remove{
  width:36px;height:36px;min-width:36px;min-height:36px;
  padding:0;border:2px solid white;font-size:18px;
 }
 .quick-dash{background:#333;font-size:17px}
 .quick-add{background:#1769d2;font-size:25px;line-height:1}
-.quick-add:disabled{opacity:.4}
+.quick-remove{background:#555;font-size:25px;line-height:1}
+.quick-add:disabled,.quick-remove:disabled{opacity:.4}
 .quick-cancel{background:#b52b35;font-size:18px}
 
 #arrowLayer{
@@ -143,6 +144,7 @@ body.armed #arrowSvg{pointer-events:none}
  <button class="quick-color" data-draw-color="blue" style="background:#1769d2" title="Синяя стрелка"></button>
  <button class="quick-color" data-draw-color="pink" style="background:#ed55a6" title="Розовая стрелка"></button>
  <button id="quickAddPoint" class="quick-add" title="Добавить точку изгиба">＋</button>
+ <button id="quickRemovePoint" class="quick-remove" title="Убрать точку изгиба">−</button>
  <button id="quickDash" class="quick-dash" title="Сплошная / прерывистая">┄</button>
  <button id="quickCancel" class="quick-cancel" title="Отменить рисование">✕</button>
 </div>
@@ -221,7 +223,7 @@ body.armed #arrowSvg{pointer-events:none}
  <div class="help">
   Для создания стрелки нажми цветной квадратик слева и протяни палец по карте от начала к концу. Нажми ✕, чтобы выключить рисование.<br><br>
   Кнопка ┄ слева переключает режим рисования сплошной или прерывистой стрелки.<br><br>
-  У новой стрелки есть три основные точки изгиба. Выбери стрелку и нажми ＋ слева, чтобы добавить дополнительные точки. Их можно перемещать пальцем.<br><br>
+  У новой стрелки одна точка изгиба. Выбери стрелку и нажимай ＋, чтобы добавлять точки, или −, чтобы убирать их. Одна точка изгиба остаётся всегда. Все точки можно перемещать пальцем.<br><br>
   Изменить цвет существующей стрелки: нажми на неё, затем выбери нужный цвет.<br><br>
   Большая точка на кончике меняет длину и направление. Белые точки вдоль стрелки меняют изгиб. Маленькая точка в начале перемещает стрелку целиком.<br><br>
   Цветные квадратики справа фильтруют стрелки по цвету.<br><br>
@@ -358,8 +360,8 @@ let activeArrowFilter='all';
 
 const STORAGE_KEY='grodno_drive_arrows_v3';
 
-/* У НОВОЙ СТРЕЛКИ ТРИ ОСНОВНЫЕ ТОЧКИ */
-const CONTROL_COUNT=3;
+/* У НОВОЙ СТРЕЛКИ ОДНА ТОЧКА ИЗГИБА */
+const CONTROL_COUNT=1;
 
 function sv(tag,attrs){
  const e=document.createElementNS(SVGNS,tag);
@@ -399,28 +401,23 @@ function setGestureLock(on){
  }
 }
 
-/* СОЗДАНИЕ ТРЁХ ОСНОВНЫХ ТОЧЕК */
+/* СОЗДАНИЕ ОДНОЙ ОСНОВНОЙ ТОЧКИ */
 function makeControls(start,tip,oldControl){
  const s=project(start),t=project(tip);
  const result=[];
 
  if(oldControl){
   const c=project(oldControl);
-  for(let i=1;i<=CONTROL_COUNT;i++){
-   const u=i/(CONTROL_COUNT+1),v=1-u;
-   result.push(unproject(
-    v*v*s.x+2*v*u*c.x+u*u*t.x,
-    v*v*s.y+2*v*u*c.y+u*u*t.y
-   ));
-  }
+  const u=0.5,v=1-u;
+  result.push(unproject(
+   v*v*s.x+2*v*u*c.x+u*u*t.x,
+   v*v*s.y+2*v*u*c.y+u*u*t.y
+  ));
  }else{
-  for(let i=1;i<=CONTROL_COUNT;i++){
-   const u=i/(CONTROL_COUNT+1);
-   result.push(unproject(
-    s.x+(t.x-s.x)*u,
-    s.y+(t.y-s.y)*u
-   ));
-  }
+  result.push(unproject(
+   (s.x+t.x)/2,
+   (s.y+t.y)/2
+  ));
  }
  return result;
 }
@@ -559,6 +556,11 @@ function createArrow(color,start,tip,control,width,save,dashed){
   controls=makeControls(start,tip,control);
  }
 
+ /* Защита: у каждой стрелки должна быть хотя бы одна точка изгиба */
+ if(!controls.length){
+  controls=makeControls(start,tip,null);
+ }
+
  const a={
   id:++arrowId,
   color:color,
@@ -639,9 +641,10 @@ function selectArrow(a){
  if(a){
   document.getElementById('arrStyle').textContent=
    a.dashed?'СДЕЛАТЬ СПЛОШНОЙ':'СДЕЛАТЬ ПРЕРЫВИСТОЙ';
-  setStatus('Стрелка выбрана. Перетаскивай белые точки для изменения изгиба. Кнопка ＋ добавляет новые точки.');
+  setStatus('Стрелка выбрана. Перетаскивай белую точку для изменения изгиба. Кнопки ＋ и − меняют количество точек изгиба.');
  }
  updateColorButtons();
+ updateQuickButtons();
  renderArrows();
 }
 
@@ -733,7 +736,6 @@ function addControlPoint(){
 
  if(screenPoints.length<2)return;
 
- /* Ищем самый длинный участок стрелки */
  let longest=-1;
  let segmentIndex=0;
 
@@ -748,7 +750,6 @@ function addControlPoint(){
   }
  }
 
- /* Новая точка ставится в середину самого длинного участка */
  const p1=screenPoints[segmentIndex];
  const p2=screenPoints[segmentIndex+1];
  const middle=unproject(
@@ -756,7 +757,6 @@ function addControlPoint(){
   (p1.y+p2.y)/2
  );
 
- /* Вставляем точку в правильное место массива */
  a.controls.splice(segmentIndex,0,middle);
 
  syncArrowHandles(a);
@@ -764,6 +764,36 @@ function addControlPoint(){
  saveArrows();
 
  setStatus('Дополнительная точка добавлена. Теперь перетащи её пальцем в нужное место.');
+}
+
+/* УДАЛЕНИЕ ДОПОЛНИТЕЛЬНОЙ ТОЧКИ */
+function removeControlPoint(){
+ if(armedColor){
+  setStatus('Сначала выключи режим рисования стрелки кнопкой ✕.');
+  return;
+ }
+ if(!selected){
+  setStatus('Сначала выбери стрелку на карте.');
+  return;
+ }
+
+ const a=selected;
+
+ if(a.controls.length<=1){
+  setStatus('У стрелки уже одна точка изгиба. Меньше нельзя.');
+  updateQuickButtons();
+  return;
+ }
+
+ /* Удаляем одну дополнительную точку, оставляя минимум одну */
+ a.controls.pop();
+
+ syncArrowHandles(a);
+ renderArrows();
+ saveArrows();
+ updateQuickButtons();
+
+ setStatus('Одна дополнительная точка удалена. Осталось точек изгиба: '+a.controls.length+'.');
 }
 
 /* СТИЛЬ СТРЕЛКИ */
@@ -784,7 +814,10 @@ function updateQuickButtons(){
  });
  document.getElementById('quickDash').classList.toggle('active',newArrowDashed);
  document.getElementById('quickDash').textContent=newArrowDashed?'━':'┄';
+
  document.getElementById('quickAddPoint').disabled=!selected||!!armedColor;
+ document.getElementById('quickRemovePoint').disabled=
+  !selected||!!armedColor||selected.controls.length<=1;
 }
 
 function setArmed(color){
@@ -824,6 +857,12 @@ document.getElementById('quickAddPoint').addEventListener('click',function(e){
  e.preventDefault();
  e.stopPropagation();
  addControlPoint();
+});
+
+document.getElementById('quickRemovePoint').addEventListener('click',function(e){
+ e.preventDefault();
+ e.stopPropagation();
+ removeControlPoint();
 });
 
 document.getElementById('quickDash').addEventListener('click',function(e){
@@ -961,7 +1000,7 @@ window.addEventListener('pointerup',function(e){
   createArrow(d.color,d.start,d.tip,null,3,true,d.dashed);
   setArmed(null);
   selectArrow(arrows[arrows.length-1]);
-  setStatus('Стрелка сохранена. У неё три основные точки. Кнопкой ＋ можно добавить дополнительные.');
+  setStatus('Стрелка сохранена. У неё одна точка изгиба. Кнопкой ＋ можно добавить дополнительные.');
   return;
  }
 
