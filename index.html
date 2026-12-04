@@ -49,54 +49,25 @@ button.active{outline:3px solid #222}
 .color-tools button{flex:1;min-width:28%;min-height:40px}
 .color-tools button:disabled{opacity:.3}
 
-/* СЛЕВА БЫСТРЫЙ ВЫБОР СТРЕЛОК */
 #quickArrows{
- position:absolute;
- z-index:80;
- left:9px;
- top:50%;
+ position:absolute;z-index:80;left:9px;top:50%;
  transform:translateY(-50%);
- display:flex;
- flex-direction:column;
- gap:7px;
- padding:7px;
- border-radius:11px;
- background:rgba(15,15,15,.78);
+ display:flex;flex-direction:column;gap:7px;padding:7px;
+ border-radius:11px;background:rgba(15,15,15,.78);
  box-shadow:0 2px 8px #0007;
 }
 .quick-color{
- width:36px;
- height:36px;
- min-width:36px;
- min-height:36px;
- padding:0;
- border:2px solid white;
- border-radius:7px;
- opacity:.95;
+ width:36px;height:36px;min-width:36px;min-height:36px;
+ padding:0;border:2px solid white;border-radius:7px;opacity:.95;
 }
-.quick-color.active{
- outline:3px solid white;
- transform:scale(1.08);
-}
+.quick-color.active{outline:3px solid white;transform:scale(1.08)}
 .quick-dash{
- width:36px;
- height:36px;
- min-width:36px;
- min-height:36px;
- padding:0;
- background:#333;
- border:2px solid white;
- font-size:17px;
+ width:36px;height:36px;min-width:36px;min-height:36px;
+ padding:0;background:#333;border:2px solid white;font-size:17px;
 }
 .quick-cancel{
- width:36px;
- height:36px;
- min-width:36px;
- min-height:36px;
- padding:0;
- background:#b52b35;
- border:2px solid white;
- font-size:18px;
+ width:36px;height:36px;min-width:36px;min-height:36px;
+ padding:0;background:#b52b35;border:2px solid white;font-size:18px;
 }
 
 #arrowLayer{
@@ -121,23 +92,20 @@ body.armed #arrowSvg{pointer-events:none}
  pointer-events:auto;touch-action:none;
  box-shadow:0 1px 5px #0009
 }
-.arrow-handle::after{content:'';position:absolute;inset:-12px;border-radius:50%}
+.arrow-handle::after{
+ content:'';position:absolute;inset:-12px;border-radius:50%
+}
 .arrow-handle.tip{width:28px;height:28px}
-.arrow-handle.mid{width:24px;height:24px;background:#fff;border-color:currentColor}
+.arrow-handle.mid{
+ width:22px;height:22px;background:#fff;border-color:currentColor
+}
 .arrow-handle.anchor{width:20px;height:20px}
 
-/* ФИЛЬТР ЦВЕТОВ НА КАРТЕ */
+/* ФИЛЬТРЫ */
 #arrowFilters{
- position:absolute;
- z-index:40;
- right:10px;
- bottom:150px;
- display:flex;
- flex-direction:column;
- gap:5px;
- padding:5px;
- border-radius:10px;
- background:rgba(15,15,15,.72);
+ position:absolute;z-index:40;right:10px;bottom:150px;
+ display:flex;flex-direction:column;gap:5px;padding:5px;
+ border-radius:10px;background:rgba(15,15,15,.72);
  box-shadow:0 2px 8px #0006;
 }
 .filter-color{
@@ -146,10 +114,10 @@ body.armed #arrowSvg{pointer-events:none}
  opacity:.9;box-shadow:0 1px 3px #0008;flex:none;
 }
 .filter-color.active{
- opacity:1;outline:3px solid white;transform:scale(1.08);
+ opacity:1;outline:3px solid white;transform:scale(1.08)
 }
 .filter-color.all{
- background:#333;color:white;font-size:10px;font-weight:bold;
+ background:#333;color:white;font-size:10px;font-weight:bold
 }
 .panel.collapsed{padding:7px}
 .panel.collapsed .title,
@@ -168,7 +136,6 @@ body.armed #arrowSvg{pointer-events:none}
 <div id="map"></div>
 <div id="arrowLayer"><svg id="arrowSvg"></svg></div>
 
-<!-- БЫСТРЫЙ ВЫБОР ЦВЕТА СЛЕВА -->
 <div id="quickArrows">
  <button class="quick-color" data-draw-color="green" style="background:#19c24a" title="Зелёная стрелка"></button>
  <button class="quick-color" data-draw-color="red" style="background:#e62222" title="Красная стрелка"></button>
@@ -179,14 +146,13 @@ body.armed #arrowSvg{pointer-events:none}
  <button id="quickCancel" class="quick-cancel" title="Отменить рисование">✕</button>
 </div>
 
-<!-- ФИЛЬТРЫ СТРЕЛОК СПРАВА -->
 <div id="arrowFilters">
- <button class="filter-color all active" data-color="all" title="Показать все">ВСЕ</button>
- <button class="filter-color" data-color="green" style="background:#19c24a" title="Зелёные"></button>
- <button class="filter-color" data-color="red" style="background:#e62222" title="Красные"></button>
- <button class="filter-color" data-color="yellow" style="background:#f0c419" title="Жёлтые"></button>
- <button class="filter-color" data-color="blue" style="background:#1769d2" title="Синие"></button>
- <button class="filter-color" data-color="pink" style="background:#ed55a6" title="Розовые"></button>
+ <button class="filter-color all active" data-color="all">ВСЕ</button>
+ <button class="filter-color" data-color="green" style="background:#19c24a"></button>
+ <button class="filter-color" data-color="red" style="background:#e62222"></button>
+ <button class="filter-color" data-color="yellow" style="background:#f0c419"></button>
+ <button class="filter-color" data-color="blue" style="background:#1769d2"></button>
+ <button class="filter-color" data-color="pink" style="background:#ed55a6"></button>
 </div>
 
 <div class="panel" id="panel">
@@ -254,9 +220,9 @@ body.armed #arrowSvg{pointer-events:none}
  <div class="help">
   Для создания стрелки нажми цветной квадратик слева и протяни палец по карте от начала к концу. Нажми ✕, чтобы выключить рисование.<br><br>
   Кнопка ┄ слева переключает режим рисования сплошной или прерывистой стрелки.<br><br>
-  Изменить цвет существующей стрелки: нажми на неё, затем выбери нужный цвет в блоке «Цвет выбранной стрелки».<br><br>
-  Большая точка на кончике меняет длину и направление. Белая точка меняет изгиб. Маленькая точка в начале перемещает стрелку целиком.<br><br>
-  Цветные квадратики справа фильтруют стрелки по цвету. Кнопка «ВСЕ» возвращает отображение всех стрелок.<br><br>
+  Изменить цвет существующей стрелки: нажми на неё, затем выбери нужный цвет.<br><br>
+  Большая точка на кончике меняет длину и направление. Белые точки вдоль стрелки меняют изгиб. Маленькая точка в начале перемещает стрелку целиком.<br><br>
+  Цветные квадратики справа фильтруют стрелки по цвету.<br><br>
   Все стрелки сохраняются автоматически.
  </div>
 </div>
@@ -386,9 +352,10 @@ let armedColor=null;
 let drawingArrow=null;
 let editing=null;
 let newArrowDashed=false;
-
 let activeArrowFilter='all';
+
 const STORAGE_KEY='grodno_drive_arrows_v3';
+const CONTROL_COUNT=5;
 
 function sv(tag,attrs){
  const e=document.createElementNS(SVGNS,tag);
@@ -398,21 +365,15 @@ function sv(tag,attrs){
 
 function colorOf(color){
  const colors={
-  green:'#19c24a',
-  red:'#e62222',
-  yellow:'#f0c419',
-  blue:'#1769d2',
-  pink:'#ed55a6'
+  green:'#19c24a',red:'#e62222',yellow:'#f0c419',
+  blue:'#1769d2',pink:'#ed55a6'
  };
  return colors[color]||'#19c24a';
 }
 
 const colorNames={
- green:'Зелёный',
- red:'Красный',
- yellow:'Жёлтый',
- blue:'Синий',
- pink:'Розовый'
+ green:'Зелёный',red:'Красный',yellow:'Жёлтый',
+ blue:'Синий',pink:'Розовый'
 };
 
 function project(p){return map.project([p.lng,p.lat])}
@@ -434,12 +395,38 @@ function setGestureLock(on){
  }
 }
 
+/* ПЕРЕВОД СТАРОЙ ТОЧКИ ИЗГИБА В ПЯТЬ ТОЧЕК */
+function makeControls(start,tip,oldControl){
+ const s=project(start),t=project(tip);
+ const result=[];
+
+ if(oldControl){
+  const c=project(oldControl);
+  for(let i=1;i<=CONTROL_COUNT;i++){
+   const u=i/(CONTROL_COUNT+1),v=1-u;
+   result.push(unproject(
+    v*v*s.x+2*v*u*c.x+u*u*t.x,
+    v*v*s.y+2*v*u*c.y+u*u*t.y
+   ));
+  }
+ }else{
+  for(let i=1;i<=CONTROL_COUNT;i++){
+   const u=i/(CONTROL_COUNT+1);
+   result.push(unproject(
+    s.x+(t.x-s.x)*u,
+    s.y+(t.y-s.y)*u
+   ));
+  }
+ }
+ return result;
+}
+
 /* СОХРАНЕНИЕ */
 function saveArrows(){
  try{
   const data=arrows.map(a=>({
    id:a.id,color:a.color,start:a.start,tip:a.tip,
-   control:a.control,width:a.width,dashed:a.dashed
+   controls:a.controls,width:a.width,dashed:a.dashed
   }));
   localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
  }catch(e){
@@ -451,37 +438,70 @@ function loadArrows(){
  try{
   const data=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
   if(!Array.isArray(data))return;
+
   data.forEach(item=>{
-   if(!item||!item.start||!item.tip||!item.control)return;
+   if(!item||!item.start||!item.tip)return;
    createArrow(
-    item.color,item.start,item.tip,item.control,
-    Number(item.width)||3,false,!!item.dashed
+    item.color||'green',
+    item.start,
+    item.tip,
+    item.controls||item.control||null,
+    Number(item.width)||3,
+    false,
+    !!item.dashed
    );
   });
+
   if(arrows.length)setStatus('Карта загружена. Стрелок восстановлено: '+arrows.length);
  }catch(e){
   console.log('Ошибка загрузки стрелок',e);
  }
 }
 
-/* ГЕОМЕТРИЯ */
-function geom(s0,t0,c0,width){
- const s=project(s0),t=project(t0),c=project(c0);
- let dx=t.x-c.x,dy=t.y-c.y,len=Math.hypot(dx,dy);
- if(len<0.5){dx=t.x-s.x;dy=t.y-s.y;len=Math.hypot(dx,dy)}
- if(len<0.5){dx=0;dy=-1;len=1}
+/* ПЛАВНАЯ ЛИНИЯ ЧЕРЕЗ ВСЕ ТОЧКИ */
+function geom(s0,t0,controls,width){
+ const pts=[
+  project(s0),
+  ...controls.map(project),
+  project(t0)
+ ];
+
+ let d='M '+pts[0].x+' '+pts[0].y;
+
+ for(let i=0;i<pts.length-1;i++){
+  const p0=pts[Math.max(0,i-1)];
+  const p1=pts[i];
+  const p2=pts[i+1];
+  const p3=pts[Math.min(pts.length-1,i+2)];
+
+  const c1={
+   x:p1.x+(p2.x-p0.x)/6,
+   y:p1.y+(p2.y-p0.y)/6
+  };
+  const c2={
+   x:p2.x-(p3.x-p1.x)/6,
+   y:p2.y-(p3.y-p1.y)/6
+  };
+
+  d+=' C '+c1.x+' '+c1.y+' '+c2.x+' '+c2.y+' '+p2.x+' '+p2.y;
+ }
+
+ const prev=pts[pts.length-2];
+ const t=pts[pts.length-1];
+ let dx=t.x-prev.x,dy=t.y-prev.y;
+ let len=Math.hypot(dx,dy)||1;
  dx/=len;dy/=len;
- const chord=Math.hypot(t.x-s.x,t.y-s.y);
+
  let head=Math.max(11,width*3.5);
- head=Math.min(head,Math.max(6,chord*0.6));
+ head=Math.min(head,Math.max(6,Math.hypot(t.x-pts[0].x,t.y-pts[0].y)*0.6));
  const half=Math.max(4,head*0.4);
  const bx=t.x-dx*head,by=t.y-dy*head;
  const px=-dy*half,py=dx*half;
+
  return {
-  s,t,c,
-  d:'M '+s.x+' '+s.y+' Q '+c.x+' '+c.y+' '+bx+' '+by,
-  head:t.x+','+t.y+' '+(bx+px)+','+(by+py)+' '+(bx-px)+','+(by-py),
-  m:{x:0.25*s.x+0.5*c.x+0.25*t.x,y:0.25*s.y+0.5*c.y+0.25*t.y}
+  s:pts[0],t,
+  d,
+  head:t.x+','+t.y+' '+(bx+px)+','+(by+py)+' '+(bx-px)+','+(by-py)
  };
 }
 
@@ -496,20 +516,31 @@ arrowSvg.appendChild(tmpG);
 
 /* СОЗДАНИЕ СТРЕЛКИ */
 function createArrow(color,start,tip,control,width,save,dashed){
- const s=project(start),t=project(tip);
+ let controls;
+
+ if(Array.isArray(control)){
+  controls=control.map(p=>({lng:Number(p.lng),lat:Number(p.lat)}));
+  if(controls.length!==CONTROL_COUNT){
+   controls=makeControls(start,tip,null);
+  }
+ }else{
+  controls=makeControls(start,tip,control);
+ }
+
  const a={
   id:++arrowId,
   color:color,
   start:{lng:start.lng,lat:start.lat},
   tip:{lng:tip.lng,lat:tip.lat},
-  control:control?{lng:control.lng,lat:control.lat}:unproject((s.x+t.x)/2,(s.y+t.y)/2),
+  controls:controls,
   width:width||3,
-  dashed:!!dashed
+  dashed:!!dashed,
+  handles:[]
  };
 
  a.g=sv('g',{});
- a.elHalo=sv('path',{fill:'none','stroke-linecap':'round'});
- a.elLine=sv('path',{fill:'none','stroke-linecap':'round'});
+ a.elHalo=sv('path',{fill:'none','stroke-linecap':'round','stroke-linejoin':'round'});
+ a.elLine=sv('path',{fill:'none','stroke-linecap':'round','stroke-linejoin':'round'});
  a.elHead=sv('polygon',{});
  a.elHit=sv('path',{'class':'arrow-hit'});
  a.g.appendChild(a.elHalo);
@@ -528,11 +559,15 @@ function createArrow(color,start,tip,control,width,save,dashed){
 
  a.hAnchor=mk('anchor');
  a.hTip=mk('tip');
- a.hMid=mk('mid');
 
  a.hAnchor.addEventListener('pointerdown',e=>beginEdit(e,a,'anchor',a.hAnchor));
  a.hTip.addEventListener('pointerdown',e=>beginEdit(e,a,'tip',a.hTip));
- a.hMid.addEventListener('pointerdown',e=>beginEdit(e,a,'mid',a.hMid));
+
+ a.controls.forEach((p,i)=>{
+  const h=mk('mid');
+  h.addEventListener('pointerdown',e=>beginEdit(e,a,'control',h,i));
+  a.handles.push(h);
+ });
 
  a.elHit.addEventListener('pointerdown',function(e){
   if(armedColor)return;
@@ -549,14 +584,11 @@ function createArrow(color,start,tip,control,width,save,dashed){
  return a;
 }
 
-/* КНОПКИ ЦВЕТА ВЫБРАННОЙ СТРЕЛКИ */
+/* КНОПКИ ЦВЕТА */
 function updateColorButtons(){
  const ids={
-  green:'colorGreen',
-  red:'colorRed',
-  yellow:'colorYellow',
-  blue:'colorBlue',
-  pink:'colorPink'
+  green:'colorGreen',red:'colorRed',yellow:'colorYellow',
+  blue:'colorBlue',pink:'colorPink'
  };
  Object.keys(ids).forEach(color=>{
   const button=document.getElementById(ids[color]);
@@ -574,31 +606,32 @@ function changeSelectedColor(color){
  const col=colorOf(color);
  selected.hAnchor.style.color=col;
  selected.hTip.style.color=col;
- selected.hMid.style.color=col;
+ selected.handles.forEach(h=>h.style.color=col);
  updateColorButtons();
  renderArrows();
  saveArrows();
  setStatus('Цвет выбранной стрелки изменён на: '+colorNames[color]+'.');
 }
 
-/* ВЫБОР И ОТРИСОВКА */
+/* ВЫБОР СТРЕЛКИ */
 function selectArrow(a){
  selected=a;
  document.getElementById('arrDel').disabled=!a;
  document.getElementById('arrCtl').style.display=a?'flex':'none';
 
- const styleButton=document.getElementById('arrStyle');
  if(a){
-  styleButton.textContent=a.dashed?'СДЕЛАТЬ СПЛОШНОЙ':'СДЕЛАТЬ ПРЕРЫВИСТОЙ';
-  setStatus('Стрелка выбрана. Можно менять её цвет и форму.');
+  document.getElementById('arrStyle').textContent=
+   a.dashed?'СДЕЛАТЬ СПЛОШНОЙ':'СДЕЛАТЬ ПРЕРЫВИСТОЙ';
+  setStatus('Стрелка выбрана. Перетаскивай белые точки для изменения изгиба.');
  }
  updateColorButtons();
  renderArrows();
 }
 
+/* ОТРИСОВКА */
 function renderArrows(){
  arrows.forEach(a=>{
-  const g=geom(a.start,a.tip,a.control,a.width);
+  const g=geom(a.start,a.tip,a.controls,a.width);
   const col=colorOf(a.color);
   const dash=a.dashed?'10 8':'none';
   const visible=activeArrowFilter==='all'||a.color===activeArrowFilter;
@@ -624,34 +657,31 @@ function renderArrows(){
   a.elHead.setAttribute('opacity',String(opacity));
 
   a.elHit.setAttribute('d',g.d);
-
-  /* ВАЖНО: старая стрелка не перехватывает касание в режиме рисования */
   a.elHit.style.pointerEvents=(armedColor||!visible)?'none':'stroke';
 
   a.hAnchor.style.color=col;
   a.hTip.style.color=col;
-  a.hMid.style.color=col;
-
   a.hAnchor.style.left=g.s.x+'px';
   a.hAnchor.style.top=g.s.y+'px';
   a.hTip.style.left=g.t.x+'px';
   a.hTip.style.top=g.t.y+'px';
-  a.hMid.style.left=g.m.x+'px';
-  a.hMid.style.top=g.m.y+'px';
 
   const show=(a===selected&&!armedColor&&visible);
   a.hAnchor.style.display=show?'block':'none';
   a.hTip.style.display=show?'block':'none';
-  a.hMid.style.display=show?'block':'none';
+
+  a.handles.forEach((h,i)=>{
+   const p=project(a.controls[i]);
+   h.style.color=col;
+   h.style.left=p.x+'px';
+   h.style.top=p.y+'px';
+   h.style.display=show?'block':'none';
+  });
  });
 
  if(drawingArrow){
-  const s=project(drawingArrow.start);
-  const t=project(drawingArrow.tip);
-  const mid=unproject((s.x+t.x)/2,(s.y+t.y)/2);
-  const g=geom(drawingArrow.start,drawingArrow.tip,mid,3);
+  const g=geom(drawingArrow.start,drawingArrow.tip,[],3);
   const col=colorOf(drawingArrow.color);
-
   tmpLine.setAttribute('d',g.d);
   tmpLine.setAttribute('stroke',col);
   tmpLine.setAttribute('stroke-width','3');
@@ -664,7 +694,7 @@ function renderArrows(){
  }
 }
 
-/* СПЛОШНАЯ / ПРЕРЫВИСТАЯ */
+/* СТИЛЬ СТРЕЛКИ */
 function toggleArrowStyle(){
  if(!selected)return;
  selected.dashed=!selected.dashed;
@@ -689,11 +719,8 @@ function setArmed(color){
  document.body.classList.toggle('armed',!!color);
 
  const buttons={
-  green:'addGreen',
-  red:'addRed',
-  yellow:'addYellow',
-  blue:'addBlue',
-  pink:'addPink'
+  green:'addGreen',red:'addRed',yellow:'addYellow',
+  blue:'addBlue',pink:'addPink'
  };
  Object.keys(buttons).forEach(key=>{
   document.getElementById(buttons[key]).classList.toggle('active',color===key);
@@ -712,45 +739,31 @@ function setArmed(color){
  renderArrows();
 }
 
-/* ВЫБОР ЦВЕТА СЛЕВА */
 document.querySelectorAll('[data-draw-color]').forEach(button=>{
  button.addEventListener('click',function(e){
-  e.preventDefault();
-  e.stopPropagation();
+  e.preventDefault();e.stopPropagation();
   const color=this.dataset.drawColor;
   setArmed(armedColor===color?null:color);
  });
 });
 
-/* ПЕРЕКЛЮЧЕНИЕ ТИПА НОВОЙ СТРЕЛКИ */
 document.getElementById('quickDash').addEventListener('click',function(e){
- e.preventDefault();
- e.stopPropagation();
+ e.preventDefault();e.stopPropagation();
  newArrowDashed=!newArrowDashed;
  updateQuickButtons();
  setStatus(newArrowDashed?'Новые стрелки будут прерывистыми.':'Новые стрелки будут сплошными.');
 });
 
-/* ОТМЕНА РИСОВАНИЯ */
 document.getElementById('quickCancel').addEventListener('click',function(e){
- e.preventDefault();
- e.stopPropagation();
+ e.preventDefault();e.stopPropagation();
  if(drawingArrow)cancelDrawingArrow();
  setArmed(null);
 });
 
-/* РИСОВАНИЕ СТРЕЛКИ */
-
-/*
-  ИСПРАВЛЕНИЕ:
-  Обработчик установлен на document, а не на map.
-  Поэтому он получает касание даже тогда, когда палец
-  начинает движение прямо поверх существующей стрелки.
-*/
+/* РИСОВАНИЕ НОВОЙ СТРЕЛКИ */
 document.addEventListener('pointerdown',function(e){
  if(!armedColor)return;
 
- /* Не начинаем рисование при нажатии на кнопки и панель */
  if(e.target.closest&&e.target.closest(
   '#panel,#quickArrows,#arrowFilters,.maplibregl-ctrl'
  ))return;
@@ -759,18 +772,12 @@ document.addEventListener('pointerdown',function(e){
   if(drawingArrow)cancelDrawingArrow();
   return;
  }
-
  if(drawing&&!finished)return;
  if(e.pointerType==='mouse'&&e.button!==0)return;
 
- /* Проверяем, что касание находится внутри карты */
  const rect=map.getContainer().getBoundingClientRect();
- if(
-  e.clientX<rect.left||
-  e.clientX>rect.right||
-  e.clientY<rect.top||
-  e.clientY>rect.bottom
- )return;
+ if(e.clientX<rect.left||e.clientX>rect.right||
+    e.clientY<rect.top||e.clientY>rect.bottom)return;
 
  e.preventDefault();
  e.stopPropagation();
@@ -788,10 +795,7 @@ document.addEventListener('pointerdown',function(e){
  };
 
  setGestureLock(true);
-
- /* Захват указателя, чтобы движение продолжалось без отрыва */
  try{map.getCanvas().setPointerCapture(e.pointerId)}catch(err){}
-
  renderArrows();
 },true);
 
@@ -801,25 +805,28 @@ function cancelDrawingArrow(){
  renderArrows();
 }
 
-/* РЕДАКТИРОВАНИЕ */
-function beginEdit(e,a,type,captureEl){
+/* РЕДАКТИРОВАНИЕ ТОЧЕК */
+function beginEdit(e,a,type,captureEl,index){
  if(armedColor||!e.isPrimary)return;
  if(activeArrowFilter!=='all'&&a.color!==activeArrowFilter)return;
+
  e.preventDefault();
  e.stopPropagation();
  if(selected!==a)selectArrow(a);
 
- const g=geom(a.start,a.tip,a.control,a.width);
- const chordMid={x:(g.s.x+g.t.x)/2,y:(g.s.y+g.t.y)/2};
+ const s=project(a.start);
+ const t=project(a.tip);
+ const controlPoints=a.controls.map(project);
 
  editing={
-  arrow:a,type:type,pointer:e.pointerId,
+  arrow:a,
+  type:type,
+  index:index,
+  pointer:e.pointerId,
   p0:screenPoint(e),
-  s0:{x:g.s.x,y:g.s.y},
-  t0:{x:g.t.x,y:g.t.y},
-  c0:{x:g.c.x,y:g.c.y},
-  m0:g.m,
-  straight:Math.hypot(g.c.x-chordMid.x,g.c.y-chordMid.y)<3
+  s0:{x:s.x,y:s.y},
+  t0:{x:t.x,y:t.y},
+  controls0:controlPoints.map(p=>({x:p.x,y:p.y}))
  };
 
  setGestureLock(true);
@@ -829,22 +836,23 @@ function beginEdit(e,a,type,captureEl){
 function applyEdit(e){
  const ed=editing,a=ed.arrow;
  const p=screenPoint(e);
- const dx=p.x-ed.p0.x,dy=p.y-ed.p0.y;
+ const dx=p.x-ed.p0.x;
+ const dy=p.y-ed.p0.y;
 
  if(ed.type==='tip'){
-  const nx=ed.t0.x+dx,ny=ed.t0.y+dy;
-  a.tip=unproject(nx,ny);
-  if(ed.straight)a.control=unproject((ed.s0.x+nx)/2,(ed.s0.y+ny)/2);
- }else if(ed.type==='anchor'){
+  a.tip=unproject(ed.t0.x+dx,ed.t0.y+dy);
+ }else if(ed.type==='anchor'||ed.type==='body'){
   a.start=unproject(ed.s0.x+dx,ed.s0.y+dy);
   a.tip=unproject(ed.t0.x+dx,ed.t0.y+dy);
-  a.control=unproject(ed.c0.x+dx,ed.c0.y+dy);
- }else{
-  const mx=ed.m0.x+dx,my=ed.m0.y+dy;
-  const cx=2*mx-(ed.s0.x+ed.t0.x)/2;
-  const cy=2*my-(ed.s0.y+ed.t0.y)/2;
-  a.control=unproject(cx,cy);
+  a.controls=a.controls.map((old,i)=>{
+   const q=ed.controls0[i];
+   return unproject(q.x+dx,q.y+dy);
+  });
+ }else if(ed.type==='control'){
+  const q=ed.controls0[ed.index];
+  a.controls[ed.index]=unproject(q.x+dx,q.y+dy);
  }
+
  renderArrows();
 }
 
@@ -872,7 +880,7 @@ window.addEventListener('pointerup',function(e){
   }
 
   createArrow(d.color,d.start,d.tip,null,3,true,d.dashed);
-  setStatus('Стрелка сохранена. Можно рисовать следующую.');
+  setStatus('Стрелка сохранена. Выбери её, чтобы появились дополнительные точки.');
   return;
  }
 
@@ -896,14 +904,24 @@ window.addEventListener('pointercancel',function(e){
  }
 });
 
-/* УПРАВЛЕНИЕ СТРЕЛКОЙ */
+/* ДЛИНА СТРЕЛКИ */
 function scaleArrow(factor){
  if(!selected)return;
+
  const s=project(selected.start);
  const t=project(selected.tip);
- const c=project(selected.control);
- selected.tip=unproject(s.x+(t.x-s.x)*factor,s.y+(t.y-s.y)*factor);
- selected.control=unproject(s.x+(c.x-s.x)*factor,s.y+(c.y-s.y)*factor);
+ const controls=selected.controls.map(project);
+
+ selected.tip=unproject(
+  s.x+(t.x-s.x)*factor,
+  s.y+(t.y-s.y)*factor
+ );
+
+ selected.controls=controls.map(p=>unproject(
+  s.x+(p.x-s.x)*factor,
+  s.y+(p.y-s.y)*factor
+ ));
+
  renderArrows();
  saveArrows();
 }
@@ -917,8 +935,18 @@ function changeThickness(amount){
 
 function straighten(){
  if(!selected)return;
- const s=project(selected.start),t=project(selected.tip);
- selected.control=unproject((s.x+t.x)/2,(s.y+t.y)/2);
+
+ const s=project(selected.start);
+ const t=project(selected.tip);
+
+ selected.controls=selected.controls.map((p,i)=>{
+  const u=(i+1)/(selected.controls.length+1);
+  return unproject(
+   s.x+(t.x-s.x)*u,
+   s.y+(t.y-s.y)*u
+  );
+ });
+
  renderArrows();
  saveArrows();
 }
@@ -927,7 +955,7 @@ function removeArrowObj(a){
  if(a.g.parentNode)a.g.parentNode.removeChild(a.g);
  a.hAnchor.remove();
  a.hTip.remove();
- a.hMid.remove();
+ a.handles.forEach(h=>h.remove());
  arrows=arrows.filter(x=>x!==a);
 }
 
@@ -954,21 +982,18 @@ function bind(id,fn){
  });
 }
 
-/* Создание новых стрелок из панели */
 bind('addGreen',()=>setArmed(armedColor==='green'?null:'green'));
 bind('addRed',()=>setArmed(armedColor==='red'?null:'red'));
 bind('addYellow',()=>setArmed(armedColor==='yellow'?null:'yellow'));
 bind('addBlue',()=>setArmed(armedColor==='blue'?null:'blue'));
 bind('addPink',()=>setArmed(armedColor==='pink'?null:'pink'));
 
-/* Изменение цвета выбранной стрелки */
 bind('colorGreen',()=>changeSelectedColor('green'));
 bind('colorRed',()=>changeSelectedColor('red'));
 bind('colorYellow',()=>changeSelectedColor('yellow'));
 bind('colorBlue',()=>changeSelectedColor('blue'));
 bind('colorPink',()=>changeSelectedColor('pink'));
 
-/* Остальные действия */
 bind('arrDel',deleteArrow);
 bind('arrStyle',toggleArrowStyle);
 bind('arrStraight',straighten);
@@ -1032,15 +1057,42 @@ function exportAll(){
  if(territory)features.push(territory);
 
  arrows.forEach(a=>{
-  const s=project(a.start),c=project(a.control),t=project(a.tip);
   const coordinates=[];
+  const steps=100;
 
-  for(let i=0;i<=40;i++){
-   const u=i/40,v=1-u;
-   const x=v*v*s.x+2*v*u*c.x+u*u*t.x;
-   const y=v*v*s.y+2*v*u*c.y+u*u*t.y;
-   const p=map.unproject([x,y]);
-   coordinates.push([p.lng,p.lat]);
+  /* Вычисляем точки плавной линии */
+  const screenPoints=[
+   project(a.start),
+   ...a.controls.map(project),
+   project(a.tip)
+  ];
+
+  function catmullAt(u){
+   const segments=screenPoints.length-1;
+   const value=Math.min(segments-0.000001,Math.max(0,u*segments));
+   const index=Math.floor(value);
+   const t=value-index;
+
+   const p0=screenPoints[Math.max(0,index-1)];
+   const p1=screenPoints[index];
+   const p2=screenPoints[index+1];
+   const p3=screenPoints[Math.min(screenPoints.length-1,index+2)];
+
+   const t2=t*t,t3=t2*t;
+   return {
+    x:0.5*((2*p1.x)+(-p0.x+p2.x)*t+
+      (2*p0.x-5*p1.x+4*p2.x-p3.x)*t2+
+      (-p0.x+3*p1.x-3*p2.x+p3.x)*t3),
+    y:0.5*((2*p1.y)+(-p0.y+p2.y)*t+
+      (2*p0.y-5*p1.y+4*p2.y-p3.y)*t2+
+      (-p0.y+3*p1.y-3*p2.y+p3.y)*t3)
+   };
+  }
+
+  for(let i=0;i<=steps;i++){
+   const p=catmullAt(i/steps);
+   const ll=map.unproject([p.x,p.y]);
+   coordinates.push([ll.lng,ll.lat]);
   }
 
   features.push({
@@ -1053,7 +1105,7 @@ function exportAll(){
     id:a.id,
     start:[a.start.lng,a.start.lat],
     tip:[a.tip.lng,a.tip.lat],
-    control:[a.control.lng,a.control.lat]
+    controls:a.controls.map(p=>[p.lng,p.lat])
    },
    geometry:{type:'LineString',coordinates}
   });
@@ -1163,4 +1215,4 @@ map.on('load',function(){
 map.on('error',e=>console.log(e));
 </script>
 </body>
-                                                                                                                   </html>
+ </html>
