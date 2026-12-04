@@ -112,7 +112,6 @@ button.active{outline:3px solid #222}
  pointer-events:stroke;cursor:pointer
 }
 body.armed .arrow-hit{pointer-events:none}
-/* При рисовании SVG не перехватывает касание карты */
 body.armed #arrowSvg{pointer-events:none}
 
 .arrow-handle{
@@ -625,7 +624,9 @@ function renderArrows(){
   a.elHead.setAttribute('opacity',String(opacity));
 
   a.elHit.setAttribute('d',g.d);
-  a.elHit.style.pointerEvents=visible?'stroke':'none';
+
+  /* ВАЖНО: старая стрелка не перехватывает касание в режиме рисования */
+  a.elHit.style.pointerEvents=(armedColor||!visible)?'none':'stroke';
 
   a.hAnchor.style.color=col;
   a.hTip.style.color=col;
@@ -739,18 +740,37 @@ document.getElementById('quickCancel').addEventListener('click',function(e){
 });
 
 /* РИСОВАНИЕ СТРЕЛКИ */
-/* Событие перехватывается на карте раньше обработчиков MapLibre.
-   SVG также отключается на время рисования, поэтому можно начинать
-   стрелку даже прямо поверх другой стрелки. */
-map.getContainer().addEventListener('pointerdown',function(e){
+
+/*
+  ИСПРАВЛЕНИЕ:
+  Обработчик установлен на document, а не на map.
+  Поэтому он получает касание даже тогда, когда палец
+  начинает движение прямо поверх существующей стрелки.
+*/
+document.addEventListener('pointerdown',function(e){
  if(!armedColor)return;
+
+ /* Не начинаем рисование при нажатии на кнопки и панель */
+ if(e.target.closest&&e.target.closest(
+  '#panel,#quickArrows,#arrowFilters,.maplibregl-ctrl'
+ ))return;
+
  if(!e.isPrimary){
   if(drawingArrow)cancelDrawingArrow();
   return;
  }
+
  if(drawing&&!finished)return;
  if(e.pointerType==='mouse'&&e.button!==0)return;
- if(e.target.closest&&e.target.closest('.maplibregl-ctrl'))return;
+
+ /* Проверяем, что касание находится внутри карты */
+ const rect=map.getContainer().getBoundingClientRect();
+ if(
+  e.clientX<rect.left||
+  e.clientX>rect.right||
+  e.clientY<rect.top||
+  e.clientY>rect.bottom
+ )return;
 
  e.preventDefault();
  e.stopPropagation();
@@ -758,6 +778,7 @@ map.getContainer().addEventListener('pointerdown',function(e){
 
  const p=screenPoint(e);
  const st=unproject(p.x,p.y);
+
  drawingArrow={
   color:armedColor,
   dashed:newArrowDashed,
@@ -767,7 +788,10 @@ map.getContainer().addEventListener('pointerdown',function(e){
  };
 
  setGestureLock(true);
+
+ /* Захват указателя, чтобы движение продолжалось без отрыва */
  try{map.getCanvas().setPointerCapture(e.pointerId)}catch(err){}
+
  renderArrows();
 },true);
 
@@ -1139,4 +1163,4 @@ map.on('load',function(){
 map.on('error',e=>console.log(e));
 </script>
 </body>
- </html>
+                                                                                                                   </html>
