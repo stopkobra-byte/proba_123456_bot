@@ -1111,7 +1111,7 @@ let icons=[],selectedIcon=null,armedIcon=null,iconEditing=null;
 function saveIcons(){
  try{
   localStorage.setItem(ICON_KEY,JSON.stringify(
-   icons.map(i=>({type:i.type,lng:i.lng,lat:i.lat,size:i.size}))
+   icons.map(i=>({type:i.type,lng:i.lng,lat:i.lat,size:i.size,ang:i.ang}))
   ));
  }catch(e){setStatus('Не удалось сохранить знаки в браузере.')}
 }
@@ -1128,12 +1128,14 @@ function renderIcons(){
   i.el.style.top=p.y+'px';
   i.el.style.width=i.size+'px';
   i.el.style.height=i.size+'px';
+  i.el.style.transform='translate(-50%,-50%) rotate('+(i.ang-map.getBearing())+'deg)';
   i.el.classList.toggle('sel',i===selectedIcon);
  });
  if(selectedIcon){
   const p=project(selectedIcon),h=selectedIcon.size/2;
-  iconHandle.style.left=(p.x+h)+'px';
-  iconHandle.style.top=(p.y+h)+'px';
+  const th=(selectedIcon.ang-map.getBearing())*Math.PI/180;
+  iconHandle.style.left=(p.x+h*Math.cos(th)-h*Math.sin(th))+'px';
+  iconHandle.style.top=(p.y+h*Math.sin(th)+h*Math.cos(th))+'px';
   iconHandle.style.display='block';
  }else{
   iconHandle.style.display='none';
@@ -1169,12 +1171,12 @@ function endIconResize(e){
 window.addEventListener('pointerup',endIconResize);
 window.addEventListener('pointercancel',endIconResize);
 
-function makeIcon(type,lng,lat,size){
+function makeIcon(type,lng,lat,size,ang){
  const el=document.createElement('div');
  el.className='map-icon';
  el.innerHTML=ICON_SVG[type];
  arrowLayer.appendChild(el);
- const ic={type:type,lng:lng,lat:lat,size:size||ICON_DEFAULT,el:el};
+ const ic={type:type,lng:lng,lat:lat,size:size||ICON_DEFAULT,ang:Number(ang)||0,el:el};
  el.addEventListener('pointerdown',e=>beginIconDrag(e,ic));
  icons.push(ic);
  return ic;
@@ -1187,7 +1189,7 @@ function loadIcons(){
   data.forEach(d=>{
    if(!d||!ICON_SVG[d.type]||!Number.isFinite(Number(d.lng))||!Number.isFinite(Number(d.lat)))return;
    makeIcon(d.type,Number(d.lng),Number(d.lat),
-    Math.max(ICON_MIN,Math.min(ICON_MAX,Number(d.size)||ICON_DEFAULT)));
+    Math.max(ICON_MIN,Math.min(ICON_MAX,Number(d.size)||ICON_DEFAULT)),d.ang);
   });
   renderIcons();
  }catch(e){console.log('Ошибка загрузки знаков',e)}
@@ -1216,7 +1218,7 @@ function setArmedIcon(type){
 }
 
 function placeIcon(lngLat){
- const ic=makeIcon(armedIcon,lngLat.lng,lngLat.lat,ICON_DEFAULT);
+ const ic=makeIcon(armedIcon,lngLat.lng,lngLat.lat,ICON_DEFAULT,map.getBearing());
  setArmedIcon(null);
  selectIcon(ic);
  saveIcons();
