@@ -49,7 +49,7 @@ button.active{outline:3px solid #222}
 #quickArrows{  
  position:absolute;z-index:80;left:9px;top:50%;  
  transform:translateY(-50%);  
- display:flex;flex-direction:column;gap:7px;padding:7px;  
+ display:flex;flex-direction:column;gap:5px;padding:7px;  
  border-radius:11px;background:rgba(15,15,15,.78);  
  box-shadow:0 2px 8px #0007;  
 }  
@@ -127,6 +127,22 @@ body.armed #arrowSvg{pointer-events:none}
 .panel.collapsed .sub{display:none}  
 .panel.collapsed #status{margin:4px 0}  
 .panel.collapsed .keep{margin:0}  
+
+/* ЗНАКИ */
+.quick-icon{
+ width:36px;height:36px;min-width:36px;min-height:36px;
+ padding:2px;border:2px solid white;border-radius:7px;background:#f2f2f2
+}
+.quick-icon svg{width:100%;height:100%;display:block;pointer-events:none}
+.quick-icon.active{outline:3px solid #ffd400;transform:scale(1.08)}
+.map-icon{
+ position:absolute;z-index:4;transform:translate(-50%,-50%);
+ pointer-events:auto;touch-action:none;cursor:pointer;
+ filter:drop-shadow(0 1px 3px rgba(0,0,0,.75))
+}
+.map-icon svg{width:100%;height:100%;display:block;pointer-events:none}
+.map-icon.sel{outline:2px dashed #fff;outline-offset:3px;border-radius:6px}
+body.armed .map-icon,body.armed-icon .map-icon{pointer-events:none}
 </style>  </head>  <body>  
 <div id="map"></div>  
 <div id="arrowLayer"><svg id="arrowSvg"></svg></div>  <div id="quickArrows">  
@@ -135,6 +151,9 @@ body.armed #arrowSvg{pointer-events:none}
  <button class="quick-color" data-draw-color="yellow" style="background:#f0c419" title="Жёлтая стрелка"></button>  
  <button class="quick-color" data-draw-color="blue" style="background:#1769d2" title="Синяя стрелка"></button>  
  <button class="quick-color" data-draw-color="pink" style="background:#ed55a6" title="Розовая стрелка"></button>  
+ <button class="quick-icon" data-icon="light" title="Светофор"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="30" y="5" width="40" height="90" rx="10" fill="#222" stroke="#fff" stroke-width="3"/><circle cx="50" cy="27" r="10" fill="#e62222"/><circle cx="50" cy="50" r="10" fill="#f0c419"/><circle cx="50" cy="73" r="10" fill="#19c24a"/></svg></button>  
+ <button class="quick-icon" data-icon="main" title="Знак: Главная дорога"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="19" y="19" width="62" height="62" rx="7" transform="rotate(45 50 50)" fill="#fff" stroke="#000" stroke-width="2.4"/><rect x="23" y="23" width="54" height="54" rx="5" transform="rotate(45 50 50)" fill="none" stroke="#000" stroke-width="1.4"/><rect x="33" y="33" width="34" height="34" rx="5" transform="rotate(45 50 50)" fill="#FFCB00" stroke="#000" stroke-width="2.2"/></svg></button>  
+ <button class="quick-icon" data-icon="cross" title="Знак: Перекрёсток"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M50 9 L93 87 L7 87 Z" fill="#fff" stroke="#d00" stroke-width="9" stroke-linejoin="round"/><rect x="46" y="34" width="8" height="46" fill="#000"/><rect x="28" y="52" width="44" height="8" fill="#000"/></svg></button>  
  <button id="quickAddPoint" class="quick-add" title="Добавить точку изгиба">＋</button>  
  <button id="quickRemovePoint" class="quick-remove" title="Убрать точку изгиба">−</button>  
  <button id="quickDash" class="quick-dash" title="Сплошная / прерывистая">┄</button>  
@@ -199,6 +218,7 @@ body.armed #arrowSvg{pointer-events:none}
   Изменить цвет существующей стрелки: нажми на неё, затем выбери нужный цвет.<br><br>  
   Большая точка на кончике меняет длину и направление. Белые точки вдоль стрелки меняют изгиб. Маленькая точка в начале перемещает стрелку целиком.<br><br>  
   Цветные квадратики справа фильтруют стрелки по цвету.<br><br>  
+  Знаки (светофор, главная дорога, перекрёсток) слева под цветными квадратиками: нажми на знак, затем нажми на карту. Знак можно двигать пальцем. Когда знак выбран, ＋ увеличивает его, − уменьшает, ✕ или «УДАЛИТЬ» удаляют.<br><br>  
   Все стрелки сохраняются автоматически.  
  </div>  
 </div>  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>  <script>  
@@ -602,7 +622,8 @@ function changeSelectedColor(color){
 }  
   
 /* ВЫБОР СТРЕЛКИ */  
-function selectArrow(a){  
+function selectArrow(a){
+ if(a&&selectedIcon)selectIcon(null);  
  selected=a;  
  document.getElementById('arrDel').disabled=!a;  
  document.getElementById('arrCtl').style.display=a?'flex':'none';  
@@ -784,13 +805,20 @@ function updateQuickButtons(){
  document.getElementById('quickDash').classList.toggle('active',newArrowDashed);  
  document.getElementById('quickDash').textContent=newArrowDashed?'━':'┄';  
   
- document.getElementById('quickAddPoint').disabled=!selected||!!armedColor;  
- document.getElementById('quickRemovePoint').disabled=  
-  !selected||!!armedColor||selected.controls.length<=1;  
+ const iconSel=!!selectedIcon&&!armedColor&&!armedIcon;
+ document.querySelectorAll('[data-icon]').forEach(b=>{
+  b.classList.toggle('active',b.dataset.icon===armedIcon);
+ });
+ document.getElementById('quickAddPoint').disabled=
+  iconSel?selectedIcon.size>=ICON_MAX:(!selected||!!armedColor);  
+ document.getElementById('quickRemovePoint').disabled=
+  iconSel?selectedIcon.size<=ICON_MIN:
+  (!selected||!!armedColor||selected.controls.length<=1);  
 }  
   
 function setArmed(color){  
- armedColor=color;  
+ armedColor=color;
+ if(color&&armedIcon){armedIcon=null;document.body.classList.remove('armed-icon');}  
  document.body.classList.toggle('armed',!!color);  
   
  const buttons={  
@@ -806,6 +834,7 @@ function setArmed(color){
   document.getElementById('arrDel').disabled=true;  
   document.getElementById('arrCtl').style.display='none';  
   updateColorButtons();  
+  if(selectedIcon){selectedIcon=null;renderIcons();}
   setStatus('Выбрана новая стрелка: '+colorNames[color]+'. Протяни палец по карте.');  
  }else{  
   setStatus('Добавление выключено. Можно двигать карту и нажимать на стрелки.');  
@@ -825,13 +854,13 @@ document.querySelectorAll('[data-draw-color]').forEach(button=>{
 document.getElementById('quickAddPoint').addEventListener('click',function(e){  
  e.preventDefault();  
  e.stopPropagation();  
- addControlPoint();  
+ if(selectedIcon)resizeIcon(1.2);else addControlPoint();  
 });  
   
 document.getElementById('quickRemovePoint').addEventListener('click',function(e){  
  e.preventDefault();  
  e.stopPropagation();  
- removeControlPoint();  
+ if(selectedIcon)resizeIcon(1/1.2);else removeControlPoint();  
 });  
   
 document.getElementById('quickDash').addEventListener('click',function(e){  
@@ -842,7 +871,9 @@ document.getElementById('quickDash').addEventListener('click',function(e){
 });  
   
 document.getElementById('quickCancel').addEventListener('click',function(e){  
- e.preventDefault();e.stopPropagation();  
+ e.preventDefault();e.stopPropagation();
+ if(armedIcon){setArmedIcon(null);return}
+ if(selectedIcon&&!armedColor){deleteIcon();return}  
  if(drawingArrow)cancelDrawingArrow();  
  setArmed(null);  
 });  
@@ -1058,8 +1089,149 @@ function deleteArrow(){
  setStatus('Стрелка удалена.');  
 }  
   
-map.on('move',renderArrows);  
-map.on('resize',renderArrows);  
+/* ЗНАКИ: СВЕТОФОР, ГЛАВНАЯ ДОРОГА, ПЕРЕКРЁСТОК */
+const ICON_KEY='grodno_drive_icons_v1';
+const ICON_MIN=20,ICON_MAX=160,ICON_DEFAULT=44;
+const ICON_SVG={
+ light:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="30" y="5" width="40" height="90" rx="10" fill="#222" stroke="#fff" stroke-width="3"/><circle cx="50" cy="27" r="10" fill="#e62222"/><circle cx="50" cy="50" r="10" fill="#f0c419"/><circle cx="50" cy="73" r="10" fill="#19c24a"/></svg>`,
+ main:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="19" y="19" width="62" height="62" rx="7" transform="rotate(45 50 50)" fill="#fff" stroke="#000" stroke-width="2.4"/><rect x="23" y="23" width="54" height="54" rx="5" transform="rotate(45 50 50)" fill="none" stroke="#000" stroke-width="1.4"/><rect x="33" y="33" width="34" height="34" rx="5" transform="rotate(45 50 50)" fill="#FFCB00" stroke="#000" stroke-width="2.2"/></svg>`,
+ cross:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M50 9 L93 87 L7 87 Z" fill="#fff" stroke="#d00" stroke-width="9" stroke-linejoin="round"/><rect x="46" y="34" width="8" height="46" fill="#000"/><rect x="28" y="52" width="44" height="8" fill="#000"/></svg>`
+};
+const ICON_NAMES={light:'Светофор',main:'Знак «Главная дорога»',cross:'Знак «Перекрёсток»'};
+let icons=[],selectedIcon=null,armedIcon=null,iconEditing=null;
+
+function saveIcons(){
+ try{
+  localStorage.setItem(ICON_KEY,JSON.stringify(
+   icons.map(i=>({type:i.type,lng:i.lng,lat:i.lat,size:i.size}))
+  ));
+ }catch(e){setStatus('Не удалось сохранить знаки в браузере.')}
+}
+
+function renderIcons(){
+ icons.forEach(i=>{
+  const p=project(i);
+  i.el.style.left=p.x+'px';
+  i.el.style.top=p.y+'px';
+  i.el.style.width=i.size+'px';
+  i.el.style.height=i.size+'px';
+  i.el.classList.toggle('sel',i===selectedIcon);
+ });
+}
+
+function makeIcon(type,lng,lat,size){
+ const el=document.createElement('div');
+ el.className='map-icon';
+ el.innerHTML=ICON_SVG[type];
+ arrowLayer.appendChild(el);
+ const ic={type:type,lng:lng,lat:lat,size:size||ICON_DEFAULT,el:el};
+ el.addEventListener('pointerdown',e=>beginIconDrag(e,ic));
+ icons.push(ic);
+ return ic;
+}
+
+function loadIcons(){
+ try{
+  const data=JSON.parse(localStorage.getItem(ICON_KEY)||'[]');
+  if(!Array.isArray(data))return;
+  data.forEach(d=>{
+   if(!d||!ICON_SVG[d.type]||!Number.isFinite(Number(d.lng))||!Number.isFinite(Number(d.lat)))return;
+   makeIcon(d.type,Number(d.lng),Number(d.lat),
+    Math.max(ICON_MIN,Math.min(ICON_MAX,Number(d.size)||ICON_DEFAULT)));
+  });
+  renderIcons();
+ }catch(e){console.log('Ошибка загрузки знаков',e)}
+}
+
+function selectIcon(ic){
+ if(ic&&selected)selectArrow(null);
+ selectedIcon=ic;
+ document.getElementById('arrDel').disabled=!(ic||selected);
+ renderIcons();
+ updateQuickButtons();
+ if(ic)setStatus('Знак выбран. Двигай пальцем, ＋ и − меняют размер, ✕ удаляет.');
+}
+
+function setArmedIcon(type){
+ if(type){
+  if(drawingArrow)cancelDrawingArrow();
+  if(armedColor)setArmed(null);
+  if(selected)selectArrow(null);
+  if(selectedIcon)selectIcon(null);
+ }
+ armedIcon=type;
+ document.body.classList.toggle('armed-icon',!!type);
+ updateQuickButtons();
+ setStatus(type?'Выбран: '+ICON_NAMES[type]+'. Нажми на карту, куда его поставить.':'Установка знака выключена.');
+}
+
+function placeIcon(lngLat){
+ const ic=makeIcon(armedIcon,lngLat.lng,lngLat.lat,ICON_DEFAULT);
+ setArmedIcon(null);
+ selectIcon(ic);
+ saveIcons();
+ setStatus('Знак поставлен. Двигай пальцем, ＋ и − меняют размер, ✕ удаляет.');
+}
+
+function resizeIcon(f){
+ if(!selectedIcon)return;
+ selectedIcon.size=Math.max(ICON_MIN,Math.min(ICON_MAX,Math.round(selectedIcon.size*f)));
+ renderIcons();
+ saveIcons();
+ updateQuickButtons();
+}
+
+function deleteIcon(){
+ if(!selectedIcon)return;
+ const ic=selectedIcon;
+ selectedIcon=null;
+ ic.el.remove();
+ icons=icons.filter(x=>x!==ic);
+ document.getElementById('arrDel').disabled=true;
+ saveIcons();
+ renderIcons();
+ updateQuickButtons();
+ setStatus('Знак удалён.');
+}
+
+function beginIconDrag(e,ic){
+ if(armedColor||armedIcon||!e.isPrimary)return;
+ e.preventDefault();
+ e.stopPropagation();
+ if(selectedIcon!==ic)selectIcon(ic);
+ const p=project(ic);
+ iconEditing={icon:ic,pointer:e.pointerId,p0:screenPoint(e),s0:{x:p.x,y:p.y}};
+ setGestureLock(true);
+ try{ic.el.setPointerCapture(e.pointerId)}catch(err){}
+}
+
+window.addEventListener('pointermove',function(e){
+ if(!iconEditing||e.pointerId!==iconEditing.pointer)return;
+ const p=screenPoint(e),ed=iconEditing;
+ const ll=unproject(ed.s0.x+p.x-ed.p0.x,ed.s0.y+p.y-ed.p0.y);
+ ed.icon.lng=ll.lng;
+ ed.icon.lat=ll.lat;
+ renderIcons();
+});
+function endIconDrag(e){
+ if(!iconEditing||e.pointerId!==iconEditing.pointer)return;
+ iconEditing=null;
+ setGestureLock(false);
+ saveIcons();
+}
+window.addEventListener('pointerup',endIconDrag);
+window.addEventListener('pointercancel',endIconDrag);
+
+document.querySelectorAll('[data-icon]').forEach(button=>{
+ button.addEventListener('click',function(e){
+  e.preventDefault();e.stopPropagation();
+  const t=this.dataset.icon;
+  setArmedIcon(armedIcon===t?null:t);
+ });
+});
+
+map.on('move',function(){renderArrows();renderIcons()});  
+map.on('resize',function(){renderArrows();renderIcons()});  
   
 /* КНОПКИ */  
 function bind(id,fn){  
@@ -1083,7 +1255,7 @@ bind('colorYellow',()=>changeSelectedColor('yellow'));
 bind('colorBlue',()=>changeSelectedColor('blue'));  
 bind('colorPink',()=>changeSelectedColor('pink'));  
   
-bind('arrDel',deleteArrow);  
+bind('arrDel',()=>{if(selectedIcon)deleteIcon();else deleteArrow();});  
 bind('arrStyle',toggleArrowStyle);  
 bind('arrStraight',straighten);  
 bind('arrBigger',()=>scaleArrow(1.2));  
@@ -1199,6 +1371,11 @@ function exportAll(){
   });  
  });  
   
+ icons.forEach(i=>features.push({
+  type:'Feature',
+  properties:{kind:'icon',icon:i.type,size:i.size},
+  geometry:{type:'Point',coordinates:[i.lng,i.lat]}
+ }));
  return {type:'FeatureCollection',features};  
 }  
   
@@ -1219,7 +1396,9 @@ bind('copy',async function(){
 });  
   
 /* КЛИК ПО КАРТЕ */  
-map.on('click',function(e){  
+map.on('click',function(e){
+ if(armedIcon){placeIcon(e.lngLat);return}
+ if(selectedIcon&&!armedColor){selectIcon(null);return}  
  if(drawing&&!finished){  
   points.push([e.lngLat.lng,e.lngLat.lat]);  
   updateDrawing();  
@@ -1293,7 +1472,8 @@ map.on('load',function(){
   
  mapReady=true;  
  setStatus('Карта загружена.');  
- loadArrows();  
+ loadArrows();
+ loadIcons();
  updateDrawing();  
  updateColorButtons();  
  updateQuickButtons();  
@@ -1302,4 +1482,4 @@ map.on('load',function(){
   
 map.on('error',e=>console.log(e));  
 </script>  </body>  
- </html>
+  </html>
