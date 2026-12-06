@@ -151,6 +151,14 @@ body.armed .map-icon,body.armed-icon .map-icon{pointer-events:none}
 }
 .icon-resize::after{content:'';position:absolute;inset:-14px;border-radius:50%}
 body.armed .icon-resize,body.armed-icon .icon-resize{display:none!important}
+.icon-rotate{
+ position:absolute;display:none;z-index:6;width:26px;height:26px;
+ transform:translate(-50%,-50%);border-radius:50%;
+ background:#19c24a;border:4px solid #fff;
+ pointer-events:auto;touch-action:none;box-shadow:0 1px 5px #0009
+}
+.icon-rotate::after{content:'';position:absolute;inset:-14px;border-radius:50%}
+body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
 </style>  </head>  <body>  
 <div id="map"></div>  
 <div id="arrowLayer"><svg id="arrowSvg"></svg></div>  <div id="quickArrows">  
@@ -161,7 +169,7 @@ body.armed .icon-resize,body.armed-icon .icon-resize{display:none!important}
  <button class="quick-color" data-draw-color="pink" style="background:#ed55a6" title="Розовая стрелка"></button>  
  <button class="quick-icon" data-icon="light" title="Светофор"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="30" y="5" width="40" height="90" rx="10" fill="#222" stroke="#fff" stroke-width="3"/><circle cx="50" cy="27" r="10" fill="#e62222"/><circle cx="50" cy="50" r="10" fill="#f0c419"/><circle cx="50" cy="73" r="10" fill="#19c24a"/></svg></button>  
  <button class="quick-icon" data-icon="main" title="Знак: Главная дорога"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="19" y="19" width="62" height="62" rx="7" transform="rotate(45 50 50)" fill="#fff" stroke="#000" stroke-width="2.4"/><rect x="23" y="23" width="54" height="54" rx="5" transform="rotate(45 50 50)" fill="none" stroke="#000" stroke-width="1.4"/><rect x="33" y="33" width="34" height="34" rx="5" transform="rotate(45 50 50)" fill="#FFCB00" stroke="#000" stroke-width="2.2"/></svg></button>  
- <button class="quick-icon" data-icon="cross" title="Знак: Перекрёсток"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M50 9 L93 87 L7 87 Z" fill="#fff" stroke="#d00" stroke-width="9" stroke-linejoin="round"/><rect x="46" y="34" width="8" height="46" fill="#000"/><rect x="28" y="52" width="44" height="8" fill="#000"/></svg></button>  
+ <button class="quick-icon" data-icon="cross" title="Перекрёсток"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M38 6H62V38H94V62H62V94H38V62H6V38H38Z" fill="#2b2b2b" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M50 13V35M50 65V87M13 50H35M65 50H87" stroke="#fff" stroke-width="3" stroke-dasharray="6 5" fill="none"/></svg></button>  
  <button id="quickAddPoint" class="quick-add" title="Добавить точку изгиба">＋</button>  
  <button id="quickRemovePoint" class="quick-remove" title="Убрать точку изгиба">−</button>  
  <button id="quickDash" class="quick-dash" title="Сплошная / прерывистая">┄</button>  
@@ -226,7 +234,7 @@ body.armed .icon-resize,body.armed-icon .icon-resize{display:none!important}
   Изменить цвет существующей стрелки: нажми на неё, затем выбери нужный цвет.<br><br>  
   Большая точка на кончике меняет длину и направление. Белые точки вдоль стрелки меняют изгиб. Маленькая точка в начале перемещает стрелку целиком.<br><br>  
   Цветные квадратики справа фильтруют стрелки по цвету.<br><br>  
-  Знаки (светофор, главная дорога, перекрёсток) слева под цветными квадратиками: нажми на знак, затем нажми на карту. Знак можно двигать пальцем. Когда знак выбран, ＋ увеличивает его, − уменьшает, ✕ или «УДАЛИТЬ» удаляют.<br><br>  
+  Знаки (светофор, главная дорога, перекрёсток) слева под цветными квадратиками: нажми на знак, затем нажми на карту. Знак можно двигать пальцем. Когда знак выбран, тяни зелёный кружок сверху, чтобы повернуть его, а кружок в углу растягивает размер. ＋ увеличивает его, − уменьшает, ✕ или «УДАЛИТЬ» удаляют.<br><br>  
   Все стрелки сохраняются автоматически.  
  </div>  
 </div>  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>  <script>  
@@ -1103,9 +1111,9 @@ const ICON_MIN=20,ICON_MAX=300,ICON_DEFAULT=44;
 const ICON_SVG={
  light:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="30" y="5" width="40" height="90" rx="10" fill="#222" stroke="#fff" stroke-width="3"/><circle cx="50" cy="27" r="10" fill="#e62222"/><circle cx="50" cy="50" r="10" fill="#f0c419"/><circle cx="50" cy="73" r="10" fill="#19c24a"/></svg>`,
  main:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="19" y="19" width="62" height="62" rx="7" transform="rotate(45 50 50)" fill="#fff" stroke="#000" stroke-width="2.4"/><rect x="23" y="23" width="54" height="54" rx="5" transform="rotate(45 50 50)" fill="none" stroke="#000" stroke-width="1.4"/><rect x="33" y="33" width="34" height="34" rx="5" transform="rotate(45 50 50)" fill="#FFCB00" stroke="#000" stroke-width="2.2"/></svg>`,
- cross:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M50 9 L93 87 L7 87 Z" fill="#fff" stroke="#d00" stroke-width="9" stroke-linejoin="round"/><rect x="46" y="34" width="8" height="46" fill="#000"/><rect x="28" y="52" width="44" height="8" fill="#000"/></svg>`
+ cross:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M38 6H62V38H94V62H62V94H38V62H6V38H38Z" fill="#2b2b2b" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M50 13V35M50 65V87M13 50H35M65 50H87" stroke="#fff" stroke-width="3" stroke-dasharray="6 5" fill="none"/></svg>`
 };
-const ICON_NAMES={light:'Светофор',main:'Знак «Главная дорога»',cross:'Знак «Перекрёсток»'};
+const ICON_NAMES={light:'Светофор',main:'Знак «Главная дорога»',cross:'Перекрёсток'};
 let icons=[],selectedIcon=null,armedIcon=null,iconEditing=null;
 
 function saveIcons(){
@@ -1116,6 +1124,10 @@ function saveIcons(){
  }catch(e){setStatus('Не удалось сохранить знаки в браузере.')}
 }
 
+const iconRot=document.createElement('div');
+iconRot.className='icon-rotate';
+arrowLayer.appendChild(iconRot);
+let iconRotating=null;
 const iconHandle=document.createElement('div');
 iconHandle.className='icon-resize';
 arrowLayer.appendChild(iconHandle);
@@ -1137,8 +1149,13 @@ function renderIcons(){
   iconHandle.style.left=(p.x+h*Math.cos(th)-h*Math.sin(th))+'px';
   iconHandle.style.top=(p.y+h*Math.sin(th)+h*Math.cos(th))+'px';
   iconHandle.style.display='block';
+  const R=h+30;
+  iconRot.style.left=(p.x+R*Math.sin(th))+'px';
+  iconRot.style.top=(p.y-R*Math.cos(th))+'px';
+  iconRot.style.display='block';
  }else{
   iconHandle.style.display='none';
+  iconRot.style.display='none';
  }
 }
 
@@ -1170,6 +1187,29 @@ function endIconResize(e){
 }
 window.addEventListener('pointerup',endIconResize);
 window.addEventListener('pointercancel',endIconResize);
+
+iconRot.addEventListener('pointerdown',function(e){
+ if(!selectedIcon||!e.isPrimary)return;
+ e.preventDefault();e.stopPropagation();
+ iconRotating={icon:selectedIcon,pointer:e.pointerId};
+ setGestureLock(true);
+ try{iconRot.setPointerCapture(e.pointerId)}catch(err){}
+});
+window.addEventListener('pointermove',function(e){
+ if(!iconRotating||e.pointerId!==iconRotating.pointer)return;
+ const ic=iconRotating.icon,c=project(ic),p=screenPoint(e);
+ const deg=Math.atan2(p.x-c.x,-(p.y-c.y))*180/Math.PI;
+ ic.ang=deg+map.getBearing();
+ renderIcons();
+});
+function endIconRotate(e){
+ if(!iconRotating||e.pointerId!==iconRotating.pointer)return;
+ iconRotating=null;
+ setGestureLock(false);
+ saveIcons();
+}
+window.addEventListener('pointerup',endIconRotate);
+window.addEventListener('pointercancel',endIconRotate);
 
 function makeIcon(type,lng,lat,size,ang){
  const el=document.createElement('div');
