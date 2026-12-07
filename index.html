@@ -468,7 +468,7 @@ function loadArrows(){
    );  
   });  
   
-  if(arrows.length)setStatus('Карта загружена. Стрелок восстановлено: '+arrows.length);  
+  if(arrows.length)setStatus('Карта загружена. Стрелок восстановлено: '+arrows.length+'. Версия: КОЛЬЦО-2');  
  }catch(e){  
   console.log('Ошибка загрузки стрелок',e);  
  }  
@@ -1546,9 +1546,10 @@ function ringClick(ll){
   let ro=dist(ringTmp[1]),ri=dist(p);
   if(ri>ro){const t=ri;ri=ro;ro=t}
   if(ro-ri<1){setStatus('Края слишком близко. Нажми внутренний край ещё раз.');return}
-  ring={c:c,ro:ro,ri:ri,lanes:3,ew:1,entries:ring&&ring.entries?ring.entries:[]};
+  const pre=[[12,'i'],[28,'x'],[80,'i'],[100,'x'],[176,'i'],[197,'x'],[268,'i'],[284,'x']].map(q=>({a:q[0]*Math.PI/180,t:q[1]}));
+  ring={c:c,ro:ro,ri:ri,lanes:3,ew:1,entries:ring&&ring.entries&&ring.entries.length?ring.entries:pre};
   ringTmp=[];ringMode=null;ringSave();updateRing();
-  setStatus('Кольцо поставлено. Теперь отметь въезды и съезды кнопками «+ ВЪЕЗД» и «+ СЪЕЗД».');
+  setStatus('Кольцо поставлено вместе с черновиком 4 въездов и 4 съездов. Проверь: лишнее убирай кнопкой «УБРАТЬ ПОСЛЕДНИЙ», недостающее добавляй кнопками «+ ВЪЕЗД» и «+ СЪЕЗД».');
   return;
  }
  if(ringMode==='i'||ringMode==='x'){
@@ -1659,7 +1660,7 @@ map.on('load',function(){
  map.addLayer({id:'ring-tri',type:'fill',source:'ring',filter:['==',['get','k'],'tri'],paint:{'fill-color':'#f4f4f4'}});
  map.addLayer({id:'ring-pt',type:'circle',source:'ring',filter:['==',['get','k'],'pt'],paint:{'circle-radius':7,'circle-color':'#1769d2','circle-stroke-color':'#fff','circle-stroke-width':2}});
  mapReady=true;  
- setStatus('Карта загружена.');  
+ setStatus('Карта загружена. Версия: КОЛЬЦО-2');  
  loadArrows();
  loadIcons();
  ringLoad();updateRing();
@@ -1671,4 +1672,4 @@ map.on('load',function(){
   
 map.on('error',e=>console.log(e));  
 </script>  </body>  
-                                          </html>
+  </html>
