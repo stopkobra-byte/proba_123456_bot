@@ -2,7 +2,7 @@
 <head>  
 <meta charset="UTF-8">  
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">  
-<title>GRODNO DRIVE</title>  
+<title>КОЛЬЦО-4 · GRODNO DRIVE</title>  
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">  <style>  
 *{box-sizing:border-box}  
 html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Arial}  
@@ -174,7 +174,7 @@ body.armed .icon-resize,body.armed-icon .icon-resize{display:none!important}
  <button class="filter-color" data-color="blue" style="background:#1769d2"></button>  
  <button class="filter-color" data-color="pink" style="background:#ed55a6"></button>  
 </div>  <div class="panel" id="panel">  
- <div class="title">GRODNO DRIVE</div>  
+ <div class="title">GRODNO DRIVE · КОЛЬЦО-4</div>  
  <div id="status">Загрузка карты...</div>   <div class="row">  
   <select id="src">  
    <option value="google">Снимки: Google</option>  
@@ -183,7 +183,8 @@ body.armed .icon-resize,body.armed-icon .icon-resize{display:none!important}
   </select>  
  </div>   <div class="sub">Разметка кольца</div>
  <div class="row">
-  <button id="ringSet" class="blue">ЗАДАТЬ КОЛЬЦО</button>
+  <button id="ringOne" class="blue">КОЛЬЦО: 1 НАЖАТИЕ</button>
+  <button id="ringSet" class="gray">ВРУЧНУЮ (3 НАЖАТИЯ)</button>
   <button id="ringEntry" class="green">+ ВЪЕЗД</button>
   <button id="ringExit" class="yellow">+ СЪЕЗД</button>
  </div>
@@ -192,6 +193,8 @@ body.armed .icon-resize,body.armed-icon .icon-resize{display:none!important}
   <button id="ringLanesM" class="gray">ПОЛОС −</button>
   <button id="ringWidthP" class="gray">ПРОЕЗД ШИРЕ</button>
   <button id="ringWidthM" class="gray">УЖЕ</button>
+  <button id="ringBigger" class="gray">КОЛЬЦО БОЛЬШЕ</button>
+  <button id="ringSmaller" class="gray">МЕНЬШЕ</button>
  </div>
  <div class="row">
   <button id="ringUndo" class="gray">УБРАТЬ ПОСЛЕДНИЙ</button>
@@ -468,7 +471,7 @@ function loadArrows(){
    );  
   });  
   
-  if(arrows.length)setStatus('Карта загружена. Стрелок восстановлено: '+arrows.length+'. Версия: КОЛЬЦО-2');  
+  if(arrows.length)setStatus('Карта загружена. Стрелок восстановлено: '+arrows.length+'. Версия: КОЛЬЦО-4');  
  }catch(e){  
   console.log('Ошибка загрузки стрелок',e);  
  }  
@@ -1519,12 +1522,13 @@ function ringFeatures(){
 function ringButtons(){
  const m=ringMode;
  document.getElementById('ringSet').classList.toggle('active',m==='c'||m==='o'||m==='n');
+ document.getElementById('ringOne').classList.toggle('active',m==='one');
  document.getElementById('ringEntry').classList.toggle('active',m==='i');
  document.getElementById('ringExit').classList.toggle('active',m==='x');
  document.getElementById('ringHide').textContent=ringHidden?'ПОКАЗАТЬ':'СКРЫТЬ';
 }
 function updateRing(){
- if(mapReady)map.getSource('ring').setData({type:'FeatureCollection',features:ringFeatures()});
+ if(mapReady&&map.getSource('ring'))map.getSource('ring').setData({type:'FeatureCollection',features:ringFeatures()});
  ringButtons();
 }
 function ringCancel(){
@@ -1533,10 +1537,18 @@ function ringCancel(){
 }
 function ringStart(mode,msg){
  setArmed(null);if(armedIcon)setArmedIcon(null);
+ document.getElementById('panel').classList.add('collapsed');document.getElementById('toggle').textContent='РАЗВЕРНУТЬ ПАНЕЛЬ';
  ringTmp=[];ringMode=mode;updateRing();setStatus(msg);
 }
+const RING_PRE=[[12,'i'],[28,'x'],[80,'i'],[100,'x'],[176,'i'],[197,'x'],[268,'i'],[284,'x']];
 function ringClick(ll){
  const p=[ll.lng,ll.lat];
+ if(ringMode==='one'){
+  ring={c:p,ro:45,ri:33,lanes:3,ew:1,entries:RING_PRE.map(q=>({a:q[0]*Math.PI/180,t:q[1]}))};
+  ringTmp=[];ringMode=null;ringSave();updateRing();
+  setStatus('Кольцо поставлено по центру нажатия. Если размер не тот, жми «КОЛЬЦО БОЛЬШЕ/МЕНЬШЕ». Лишний въезд убирай кнопкой «УБРАТЬ ПОСЛЕДНИЙ».');
+  return;
+ }
  if(ringMode==='c'){ringTmp=[p];ringMode='o';updateRing();setStatus('2 из 3. Нажми на ВНЕШНИЙ край кольца (где асфальт кольца заканчивается).');return}
  if(ringMode==='o'){ringTmp.push(p);ringMode='n';updateRing();setStatus('3 из 3. Нажми на ВНУТРЕННИЙ край кольца (у центрального острова).');return}
  const c=ringTmp.length?ringTmp[0]:(ring?ring.c:null);
@@ -1561,10 +1573,13 @@ function ringClick(ll){
  }
 }
 function ringToggle(mode,msg){
- if(mode!=='c'&&!ring){setStatus('Сначала задай кольцо.');return}
+ if(mode!=='c'&&mode!=='one'&&!ring){setStatus('Сначала задай кольцо.');return}
  if(ringMode===mode||(mode==='c'&&(ringMode==='o'||ringMode==='n'))){ringCancel();setStatus('Режим выключен.');return}
  ringStart(mode,msg);
 }
+bind('ringOne',()=>ringToggle('one','Нажми на ЦЕНТР кольца (на центральный остров).'));
+bind('ringBigger',()=>{if(ring){ring.ro*=1.1;ring.ri*=1.1;ringSave();updateRing()}});
+bind('ringSmaller',()=>{if(ring){ring.ro/=1.1;ring.ri/=1.1;ringSave();updateRing()}});
 bind('ringSet',()=>ringToggle('c','1 из 3. Нажми на ЦЕНТР кольца.'));
 bind('ringEntry',()=>ringToggle('i','Нажми на карте там, где машины ВЪЕЗЖАЮТ на кольцо (с любой стороны от центра).'));
 bind('ringExit',()=>ringToggle('x','Нажми на карте там, где машины СЪЕЗЖАЮТ с кольца.'));
@@ -1652,6 +1667,7 @@ map.on('load',function(){
   }  
  });  
   
+ try{
  map.addSource('ring',{type:'geojson',data:emptyFC()});
  const LW=['interpolate',['exponential',2],['zoom'],14,0.05,22,13.6];
  map.addLayer({id:'ring-asphalt',type:'fill',source:'ring',filter:['==',['get','k'],'asphalt'],paint:{'fill-color':'#47474a','fill-opacity':1}});
@@ -1659,17 +1675,19 @@ map.on('load',function(){
  map.addLayer({id:'ring-dash',type:'line',source:'ring',filter:['==',['get','k'],'dash'],paint:{'line-color':'#f4f4f4','line-width':LW,'line-dasharray':[8,12]}});
  map.addLayer({id:'ring-tri',type:'fill',source:'ring',filter:['==',['get','k'],'tri'],paint:{'fill-color':'#f4f4f4'}});
  map.addLayer({id:'ring-pt',type:'circle',source:'ring',filter:['==',['get','k'],'pt'],paint:{'circle-radius':7,'circle-color':'#1769d2','circle-stroke-color':'#fff','circle-stroke-width':2}});
+ }catch(err){window.ringErr='Ошибка слоя кольца: '+err.message}
  mapReady=true;  
- setStatus('Карта загружена. Версия: КОЛЬЦО-2');  
+ setStatus('Карта загружена. Версия: КОЛЬЦО-4');  
  loadArrows();
  loadIcons();
- ringLoad();updateRing();
+ try{ringLoad();updateRing();if(window.ringErr)setStatus(window.ringErr)}catch(err){setStatus('Ошибка кольца: '+err.message)}
  updateDrawing();  
  updateColorButtons();  
  updateQuickButtons();  
  renderArrows();  
 });  
   
-map.on('error',e=>console.log(e));  
+map.on('error',e=>console.log(e));
+window.addEventListener('error',function(e){setStatus('Ошибка: '+e.message)});  
 </script>  </body>  
   </html>
