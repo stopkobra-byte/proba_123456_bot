@@ -151,14 +151,6 @@ body.armed .map-icon,body.armed-icon .map-icon{pointer-events:none}
 }
 .icon-resize::after{content:'';position:absolute;inset:-14px;border-radius:50%}
 body.armed .icon-resize,body.armed-icon .icon-resize{display:none!important}
-.icon-rotate{
- position:absolute;display:none;z-index:6;width:26px;height:26px;
- transform:translate(-50%,-50%);border-radius:50%;
- background:#19c24a;border:4px solid #fff;
- pointer-events:auto;touch-action:none;box-shadow:0 1px 5px #0009
-}
-.icon-rotate::after{content:'';position:absolute;inset:-14px;border-radius:50%}
-body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
 </style>  </head>  <body>  
 <div id="map"></div>  
 <div id="arrowLayer"><svg id="arrowSvg"></svg></div>  <div id="quickArrows">  
@@ -169,7 +161,7 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
  <button class="quick-color" data-draw-color="pink" style="background:#ed55a6" title="Розовая стрелка"></button>  
  <button class="quick-icon" data-icon="light" title="Светофор"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="30" y="5" width="40" height="90" rx="10" fill="#222" stroke="#fff" stroke-width="3"/><circle cx="50" cy="27" r="10" fill="#e62222"/><circle cx="50" cy="50" r="10" fill="#f0c419"/><circle cx="50" cy="73" r="10" fill="#19c24a"/></svg></button>  
  <button class="quick-icon" data-icon="main" title="Знак: Главная дорога"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="19" y="19" width="62" height="62" rx="7" transform="rotate(45 50 50)" fill="#fff" stroke="#000" stroke-width="2.4"/><rect x="23" y="23" width="54" height="54" rx="5" transform="rotate(45 50 50)" fill="none" stroke="#000" stroke-width="1.4"/><rect x="33" y="33" width="34" height="34" rx="5" transform="rotate(45 50 50)" fill="#FFCB00" stroke="#000" stroke-width="2.2"/></svg></button>  
- <button class="quick-icon" data-icon="cross" title="Перекрёсток"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M38 6H62V38H94V62H62V94H38V62H6V38H38Z" fill="#2b2b2b" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M50 13V35M50 65V87M13 50H35M65 50H87" stroke="#fff" stroke-width="3" stroke-dasharray="6 5" fill="none"/></svg></button>  
+ <button class="quick-icon" data-icon="cross" title="Знак: Перекрёсток"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M50 9 L93 87 L7 87 Z" fill="#fff" stroke="#d00" stroke-width="9" stroke-linejoin="round"/><rect x="46" y="34" width="8" height="46" fill="#000"/><rect x="28" y="52" width="44" height="8" fill="#000"/></svg></button>  
  <button id="quickAddPoint" class="quick-add" title="Добавить точку изгиба">＋</button>  
  <button id="quickRemovePoint" class="quick-remove" title="Убрать точку изгиба">−</button>  
  <button id="quickDash" class="quick-dash" title="Сплошная / прерывистая">┄</button>  
@@ -189,7 +181,25 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
    <option value="bing">Снимки: Bing</option>  
    <option value="esri">Снимки: Esri</option>  
   </select>  
- </div>   <div class="sub">Территория</div>  
+ </div>   <div class="sub">Разметка кольца</div>
+ <div class="row">
+  <button id="ringSet" class="blue">ЗАДАТЬ КОЛЬЦО</button>
+  <button id="ringEntry" class="green">+ ВЪЕЗД</button>
+  <button id="ringExit" class="yellow">+ СЪЕЗД</button>
+ </div>
+ <div class="row">
+  <button id="ringLanesP" class="gray">ПОЛОС +</button>
+  <button id="ringLanesM" class="gray">ПОЛОС −</button>
+  <button id="ringWidthP" class="gray">ПРОЕЗД ШИРЕ</button>
+  <button id="ringWidthM" class="gray">УЖЕ</button>
+ </div>
+ <div class="row">
+  <button id="ringUndo" class="gray">УБРАТЬ ПОСЛЕДНИЙ</button>
+  <button id="ringHide" class="gray">СКРЫТЬ</button>
+  <button id="ringClear" class="red">СТЕРЕТЬ КОЛЬЦО</button>
+ </div>
+ <div class="sep"></div>
+ <div class="sub">Территория</div>  
  <div class="row">  
   <button id="draw">НАЧАТЬ РИСОВАТЬ</button>  
   <button id="undo" disabled>ОТМЕНИТЬ</button>  
@@ -234,8 +244,8 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
   Изменить цвет существующей стрелки: нажми на неё, затем выбери нужный цвет.<br><br>  
   Большая точка на кончике меняет длину и направление. Белые точки вдоль стрелки меняют изгиб. Маленькая точка в начале перемещает стрелку целиком.<br><br>  
   Цветные квадратики справа фильтруют стрелки по цвету.<br><br>  
-  Знаки (светофор, главная дорога, перекрёсток) слева под цветными квадратиками: нажми на знак, затем нажми на карту. Знак можно двигать пальцем. Когда знак выбран, тяни зелёный кружок сверху, чтобы повернуть его, а кружок в углу растягивает размер. ＋ увеличивает его, − уменьшает, ✕ или «УДАЛИТЬ» удаляют.<br><br>  
-  Все стрелки сохраняются автоматически.  
+  Знаки (светофор, главная дорога, перекрёсток) слева под цветными квадратиками: нажми на знак, затем нажми на карту. Знак можно двигать пальцем. Когда знак выбран, ＋ увеличивает его, − уменьшает, ✕ или «УДАЛИТЬ» удаляют.<br><br>  
+  Кольцо: «ЗАДАТЬ КОЛЬЦО», затем нажми центр, внешний край и внутренний край (у острова). «+ ВЪЕЗД» и «+ СЪЕЗД»: нажимай на карте там, где машины въезжают и выезжают. Повторное нажатие на кнопку выключает режим.<br><br>Все стрелки сохраняются автоматически.  
  </div>  
 </div>  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>  <script>  
 const statusBox=document.getElementById('status');  
@@ -833,7 +843,7 @@ function updateQuickButtons(){
 }  
   
 function setArmed(color){  
- armedColor=color;
+ armedColor=color;if(color)ringCancel();
  if(color&&armedIcon){armedIcon=null;document.body.classList.remove('armed-icon');}  
  document.body.classList.toggle('armed',!!color);  
   
@@ -1111,9 +1121,9 @@ const ICON_MIN=20,ICON_MAX=300,ICON_DEFAULT=44;
 const ICON_SVG={
  light:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="30" y="5" width="40" height="90" rx="10" fill="#222" stroke="#fff" stroke-width="3"/><circle cx="50" cy="27" r="10" fill="#e62222"/><circle cx="50" cy="50" r="10" fill="#f0c419"/><circle cx="50" cy="73" r="10" fill="#19c24a"/></svg>`,
  main:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="19" y="19" width="62" height="62" rx="7" transform="rotate(45 50 50)" fill="#fff" stroke="#000" stroke-width="2.4"/><rect x="23" y="23" width="54" height="54" rx="5" transform="rotate(45 50 50)" fill="none" stroke="#000" stroke-width="1.4"/><rect x="33" y="33" width="34" height="34" rx="5" transform="rotate(45 50 50)" fill="#FFCB00" stroke="#000" stroke-width="2.2"/></svg>`,
- cross:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M38 6H62V38H94V62H62V94H38V62H6V38H38Z" fill="#2b2b2b" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M50 13V35M50 65V87M13 50H35M65 50H87" stroke="#fff" stroke-width="3" stroke-dasharray="6 5" fill="none"/></svg>`
+ cross:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M50 9 L93 87 L7 87 Z" fill="#fff" stroke="#d00" stroke-width="9" stroke-linejoin="round"/><rect x="46" y="34" width="8" height="46" fill="#000"/><rect x="28" y="52" width="44" height="8" fill="#000"/></svg>`
 };
-const ICON_NAMES={light:'Светофор',main:'Знак «Главная дорога»',cross:'Перекрёсток'};
+const ICON_NAMES={light:'Светофор',main:'Знак «Главная дорога»',cross:'Знак «Перекрёсток»'};
 let icons=[],selectedIcon=null,armedIcon=null,iconEditing=null;
 
 function saveIcons(){
@@ -1124,10 +1134,6 @@ function saveIcons(){
  }catch(e){setStatus('Не удалось сохранить знаки в браузере.')}
 }
 
-const iconRot=document.createElement('div');
-iconRot.className='icon-rotate';
-arrowLayer.appendChild(iconRot);
-let iconRotating=null;
 const iconHandle=document.createElement('div');
 iconHandle.className='icon-resize';
 arrowLayer.appendChild(iconHandle);
@@ -1149,13 +1155,8 @@ function renderIcons(){
   iconHandle.style.left=(p.x+h*Math.cos(th)-h*Math.sin(th))+'px';
   iconHandle.style.top=(p.y+h*Math.sin(th)+h*Math.cos(th))+'px';
   iconHandle.style.display='block';
-  const R=h+30;
-  iconRot.style.left=(p.x+R*Math.sin(th))+'px';
-  iconRot.style.top=(p.y-R*Math.cos(th))+'px';
-  iconRot.style.display='block';
  }else{
   iconHandle.style.display='none';
-  iconRot.style.display='none';
  }
 }
 
@@ -1187,29 +1188,6 @@ function endIconResize(e){
 }
 window.addEventListener('pointerup',endIconResize);
 window.addEventListener('pointercancel',endIconResize);
-
-iconRot.addEventListener('pointerdown',function(e){
- if(!selectedIcon||!e.isPrimary)return;
- e.preventDefault();e.stopPropagation();
- iconRotating={icon:selectedIcon,pointer:e.pointerId};
- setGestureLock(true);
- try{iconRot.setPointerCapture(e.pointerId)}catch(err){}
-});
-window.addEventListener('pointermove',function(e){
- if(!iconRotating||e.pointerId!==iconRotating.pointer)return;
- const ic=iconRotating.icon,c=project(ic),p=screenPoint(e);
- const deg=Math.atan2(p.x-c.x,-(p.y-c.y))*180/Math.PI;
- ic.ang=deg+map.getBearing();
- renderIcons();
-});
-function endIconRotate(e){
- if(!iconRotating||e.pointerId!==iconRotating.pointer)return;
- iconRotating=null;
- setGestureLock(false);
- saveIcons();
-}
-window.addEventListener('pointerup',endIconRotate);
-window.addEventListener('pointercancel',endIconRotate);
 
 function makeIcon(type,lng,lat,size,ang){
  const el=document.createElement('div');
@@ -1251,7 +1229,7 @@ function setArmedIcon(type){
   if(selected)selectArrow(null);
   if(selectedIcon)selectIcon(null);
  }
- armedIcon=type;
+ armedIcon=type;if(type)ringCancel();
  document.body.classList.toggle('armed-icon',!!type);
  updateQuickButtons();
  setStatus(type?'Выбран: '+ICON_NAMES[type]+'. Нажми на карту, куда его поставить.':'Установка знака выключена.');
@@ -1463,6 +1441,7 @@ function exportAll(){
   });  
  });  
   
+ if(ring)features.push({type:'Feature',properties:{kind:'ring',ring:ring},geometry:{type:'Point',coordinates:ring.c}});
  icons.forEach(i=>features.push({
   type:'Feature',
   properties:{kind:'icon',icon:i.type,size:i.size},
@@ -1487,8 +1466,118 @@ bind('copy',async function(){
  }  
 });  
   
+/* КОЛЬЦО: НОВАЯ РАЗМЕТКА */
+const RING_KEY='grodno_drive_ring_v1';
+let ring=null,ringMode=null,ringTmp=[],ringHidden=false;
+const TAU=Math.PI*2;
+function kxy(lat){return [111320*Math.cos(lat*Math.PI/180),111320]}
+function ringPt(r,th){const k=kxy(ring.c[1]);return [ring.c[0]+r*Math.sin(th)/k[0],ring.c[1]+r*Math.cos(th)/k[1]]}
+function ringOff(x,y){const k=kxy(ring.c[1]);return [ring.c[0]+x/k[0],ring.c[1]+y/k[1]]}
+function ringArc(r,a0,a1){
+ const n=Math.max(2,Math.ceil((a1-a0)/0.05)),out=[];
+ for(let i=0;i<=n;i++)out.push(ringPt(r,a0+(a1-a0)*i/n));
+ return out;
+}
+function ringSave(){try{if(ring)localStorage.setItem(RING_KEY,JSON.stringify(ring));else localStorage.removeItem(RING_KEY)}catch(e){}}
+function ringLoad(){
+ try{
+  const r=JSON.parse(localStorage.getItem(RING_KEY)||'null');
+  if(r&&Array.isArray(r.c)&&+r.ro>+r.ri&&+r.ri>0){
+   ring={c:[+r.c[0],+r.c[1]],ro:+r.ro,ri:+r.ri,lanes:Math.max(1,Math.min(6,+r.lanes||3)),ew:+r.ew||1,
+    entries:(Array.isArray(r.entries)?r.entries:[]).filter(e=>Number.isFinite(+e.a)).map(e=>({a:+e.a,t:e.t==='x'?'x':'i'}))};
+  }
+ }catch(e){}
+}
+function ringFeatures(){
+ const F=[];
+ ringTmp.forEach(p=>F.push({type:'Feature',properties:{k:'pt'},geometry:{type:'Point',coordinates:p}}));
+ if(!ring||ringHidden)return F;
+ const ro=ring.ro,ri=ring.ri,W=ro-ri,L=(k,c)=>F.push({type:'Feature',properties:{k:k},geometry:{type:'LineString',coordinates:c}});
+ const o=ringArc(ro+0.04*W,0,TAU),n=ringArc(Math.max(0.1,ri-0.04*W),0,TAU).reverse();
+ F.push({type:'Feature',properties:{k:'asphalt'},geometry:{type:'Polygon',coordinates:[o,n]}});
+ for(let i=1;i<ring.lanes;i++)L('dash',ringArc(ri+i*W/ring.lanes,0,TAU));
+ L('solid',ringArc(ri,0,TAU));
+ const ew=ring.ew*W,h=Math.asin(Math.min(0.99,(ew/2)/ro));
+ const es=ring.entries.map(e=>({a:((e.a%TAU)+TAU)%TAU,t:e.t})).sort((x,y)=>x.a-y.a);
+ if(!es.length)L('solid',ringArc(ro,0,TAU));
+ else es.forEach((e,i)=>{
+  const a0=e.a+h,a1=(i+1<es.length?es[i+1].a:es[0].a+TAU)-h;
+  if(a1>a0)L('solid',ringArc(ro,a0,a1));
+ });
+ const b=0.09*W,len=0.15*W,sp=0.2*W;
+ es.filter(e=>e.t==='i').forEach(e=>{
+  const sx=Math.sin(e.a),cy=Math.cos(e.a),tx=cy,ty=-sx,rb=ro+0.03*W;
+  const m=Math.floor((ew/2-b/2)/sp);
+  for(let k=-m;k<=m;k++){
+   const bx=rb*sx+k*sp*tx,by=rb*cy+k*sp*ty;
+   const p1=ringOff(bx-b/2*tx,by-b/2*ty),p2=ringOff(bx+b/2*tx,by+b/2*ty),p3=ringOff(bx+len*sx,by+len*cy);
+   F.push({type:'Feature',properties:{k:'tri'},geometry:{type:'Polygon',coordinates:[[p1,p2,p3,p1]]}});
+  }
+ });
+ return F;
+}
+function ringButtons(){
+ const m=ringMode;
+ document.getElementById('ringSet').classList.toggle('active',m==='c'||m==='o'||m==='n');
+ document.getElementById('ringEntry').classList.toggle('active',m==='i');
+ document.getElementById('ringExit').classList.toggle('active',m==='x');
+ document.getElementById('ringHide').textContent=ringHidden?'ПОКАЗАТЬ':'СКРЫТЬ';
+}
+function updateRing(){
+ if(mapReady)map.getSource('ring').setData({type:'FeatureCollection',features:ringFeatures()});
+ ringButtons();
+}
+function ringCancel(){
+ if(!ringMode)return;
+ ringMode=null;ringTmp=[];updateRing();
+}
+function ringStart(mode,msg){
+ setArmed(null);if(armedIcon)setArmedIcon(null);
+ ringTmp=[];ringMode=mode;updateRing();setStatus(msg);
+}
+function ringClick(ll){
+ const p=[ll.lng,ll.lat];
+ if(ringMode==='c'){ringTmp=[p];ringMode='o';updateRing();setStatus('2 из 3. Нажми на ВНЕШНИЙ край кольца (где асфальт кольца заканчивается).');return}
+ if(ringMode==='o'){ringTmp.push(p);ringMode='n';updateRing();setStatus('3 из 3. Нажми на ВНУТРЕННИЙ край кольца (у центрального острова).');return}
+ const c=ringTmp.length?ringTmp[0]:(ring?ring.c:null);
+ const k=c?kxy(c[1]):null;
+ const dist=q=>Math.hypot((q[0]-c[0])*k[0],(q[1]-c[1])*k[1]);
+ if(ringMode==='n'){
+  let ro=dist(ringTmp[1]),ri=dist(p);
+  if(ri>ro){const t=ri;ri=ro;ro=t}
+  if(ro-ri<1){setStatus('Края слишком близко. Нажми внутренний край ещё раз.');return}
+  ring={c:c,ro:ro,ri:ri,lanes:3,ew:1,entries:ring&&ring.entries?ring.entries:[]};
+  ringTmp=[];ringMode=null;ringSave();updateRing();
+  setStatus('Кольцо поставлено. Теперь отметь въезды и съезды кнопками «+ ВЪЕЗД» и «+ СЪЕЗД».');
+  return;
+ }
+ if(ringMode==='i'||ringMode==='x'){
+  if(!ring){setStatus('Сначала задай кольцо.');return}
+  const a=Math.atan2((p[0]-ring.c[0])*k[0],(p[1]-ring.c[1])*k[1]);
+  ring.entries.push({a:a,t:ringMode});
+  ringSave();updateRing();
+  setStatus((ringMode==='i'?'Въезд':'Съезд')+' добавлен. Всего: '+ring.entries.length+'. Нажимай дальше или выключи режим кнопкой.');
+ }
+}
+function ringToggle(mode,msg){
+ if(mode!=='c'&&!ring){setStatus('Сначала задай кольцо.');return}
+ if(ringMode===mode||(mode==='c'&&(ringMode==='o'||ringMode==='n'))){ringCancel();setStatus('Режим выключен.');return}
+ ringStart(mode,msg);
+}
+bind('ringSet',()=>ringToggle('c','1 из 3. Нажми на ЦЕНТР кольца.'));
+bind('ringEntry',()=>ringToggle('i','Нажми на карте там, где машины ВЪЕЗЖАЮТ на кольцо (с любой стороны от центра).'));
+bind('ringExit',()=>ringToggle('x','Нажми на карте там, где машины СЪЕЗЖАЮТ с кольца.'));
+bind('ringLanesP',()=>{if(ring&&ring.lanes<6){ring.lanes++;ringSave();updateRing();setStatus('Полос в кольце: '+ring.lanes)}});
+bind('ringLanesM',()=>{if(ring&&ring.lanes>1){ring.lanes--;ringSave();updateRing();setStatus('Полос в кольце: '+ring.lanes)}});
+bind('ringWidthP',()=>{if(ring){ring.ew=Math.min(3,ring.ew*1.15);ringSave();updateRing()}});
+bind('ringWidthM',()=>{if(ring){ring.ew=Math.max(0.3,ring.ew/1.15);ringSave();updateRing()}});
+bind('ringUndo',()=>{if(ring&&ring.entries.length){ring.entries.pop();ringSave();updateRing();setStatus('Последний въезд/съезд убран.')}});
+bind('ringHide',()=>{ringHidden=!ringHidden;updateRing()});
+bind('ringClear',()=>{ring=null;ringTmp=[];ringMode=null;ringSave();updateRing();setStatus('Кольцо стёрто.')});
+
 /* КЛИК ПО КАРТЕ */  
 map.on('click',function(e){
+ if(ringMode){ringClick(e.lngLat);return}
  if(armedIcon){placeIcon(e.lngLat);return}
  if(selectedIcon&&!armedColor){selectIcon(null);return}  
  if(drawing&&!finished){  
@@ -1562,10 +1651,18 @@ map.on('load',function(){
   }  
  });  
   
+ map.addSource('ring',{type:'geojson',data:emptyFC()});
+ const LW=['interpolate',['exponential',2],['zoom'],14,0.05,22,13.6];
+ map.addLayer({id:'ring-asphalt',type:'fill',source:'ring',filter:['==',['get','k'],'asphalt'],paint:{'fill-color':'#47474a','fill-opacity':1}});
+ map.addLayer({id:'ring-solid',type:'line',source:'ring',filter:['==',['get','k'],'solid'],paint:{'line-color':'#f4f4f4','line-width':LW}});
+ map.addLayer({id:'ring-dash',type:'line',source:'ring',filter:['==',['get','k'],'dash'],paint:{'line-color':'#f4f4f4','line-width':LW,'line-dasharray':[8,12]}});
+ map.addLayer({id:'ring-tri',type:'fill',source:'ring',filter:['==',['get','k'],'tri'],paint:{'fill-color':'#f4f4f4'}});
+ map.addLayer({id:'ring-pt',type:'circle',source:'ring',filter:['==',['get','k'],'pt'],paint:{'circle-radius':7,'circle-color':'#1769d2','circle-stroke-color':'#fff','circle-stroke-width':2}});
  mapReady=true;  
  setStatus('Карта загружена.');  
  loadArrows();
  loadIcons();
+ ringLoad();updateRing();
  updateDrawing();  
  updateColorButtons();  
  updateQuickButtons();  
@@ -1574,4 +1671,4 @@ map.on('load',function(){
   
 map.on('error',e=>console.log(e));  
 </script>  </body>  
-  </html>
+                                          </html>
