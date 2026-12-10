@@ -447,6 +447,7 @@ function loadArrows(){
   const data=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');  
   if(!Array.isArray(data))return;  
   
+  rmHold=true;  
   data.forEach(item=>{  
    if(!item||!item.start||!item.tip)return;  
    createArrow(  
@@ -460,8 +461,11 @@ function loadArrows(){
    );  
   });  
   
+  rmHold=false;  
+  renderArrows();  
   if(arrows.length)setStatus('Карта загружена. Стрелок восстановлено: '+arrows.length);  
  }catch(e){  
+  rmHold=false;  
   console.log('Ошибка загрузки стрелок',e);  
  }  
 }  
@@ -508,13 +512,14 @@ function rmSample(a){
 }
 
 /* круг по методу наименьших квадратов (Kasa) для P[i..j] */
-function rmFit(P,i,j){
- const n=j-i+1;
+function rmFit(P,i,j,sk){
+ sk=sk||1;
+ let n=0;
  let mx=0,my=0;
- for(let k=i;k<=j;k++){mx+=P[k].x;my+=P[k].y}
+ for(let k=i;k<=j;k+=sk){mx+=P[k].x;my+=P[k].y;n++}
  mx/=n;my/=n;
  let suu=0,suv=0,svv=0,suuu=0,svvv=0,suvv=0,svuu=0;
- for(let k=i;k<=j;k++){
+ for(let k=i;k<=j;k+=sk){
   const u=P[k].x-mx,v=P[k].y-my;
   suu+=u*u;suv+=u*v;svv+=v*v;
   suuu+=u*u*u;svvv+=v*v*v;suvv+=u*v*v;svuu+=v*u*u;
@@ -529,9 +534,11 @@ function rmFit(P,i,j){
 }
 
 /* оценка круга: отклонения и угол, который он охватывает */
-function rmEval(P,i,j,c){
- let sum2=0,max=0,sweep=0,prev=null;
- for(let k=i;k<=j;k++){
+function rmEval(P,i,j,c,sk){
+ sk=sk||1;
+ let sum2=0,max=0,sweep=0,prev=null,cnt=0;
+ for(let k=i;k<=j;k+=sk){
+  cnt++;
   const dx=P[k].x-c.cx,dy=P[k].y-c.cy;
   const d=Math.abs(Math.hypot(dx,dy)-c.R);
   sum2+=d*d;if(d>max)max=d;
@@ -544,7 +551,7 @@ function rmEval(P,i,j,c){
   }
   prev=ang;
  }
- return {rms:Math.sqrt(sum2/(j-i+1)),max:max,sweep:sweep};
+ return {rms:Math.sqrt(sum2/cnt),max:max,sweep:sweep};
 }
 
 /* направление линии в точке k должно совпадать с касательной к кругу (иначе это вход/выход, а не дуга) */
@@ -570,13 +577,14 @@ function rmOk(c,e){
 function rmFindArc(P,lo,hi){
  const n=hi-lo+1;
  if(n<8)return null;
- const st=Math.max(1,Math.floor(n/45));
+ const st=Math.max(1,Math.floor(n/30));
+ const sk=3;
  let best=null;
  for(let i=lo;i<=hi-6;i+=st){
   for(let j=i+6;j<=hi;j+=st){
-   const c=rmFit(P,i,j);
+   const c=rmFit(P,i,j,sk);
    if(!c)continue;
-   const e=rmEval(P,i,j,c);
+   const e=rmEval(P,i,j,c,sk);
    if(!rmOk(c,e))continue;
    const sw=Math.abs(e.sweep);
    if(sw<RM_MIN_SWEEP)continue;
@@ -635,7 +643,9 @@ function rmArcs(P){
 
 /* общий пересчёт: кольцо и дуги всех линий (только если что-то изменилось) */
 let rmSig='';
+let rmHold=false;
 function rmRecompute(list){
+ if(rmHold)return;
  let sig=RING_FIX?'1':'0';
  list.forEach(a=>{sig+='|'+a.color+(a.dashed?'d':'s')+JSON.stringify([a.start,a.tip,a.controls])});
  if(sig===rmSig)return;
@@ -1041,11 +1051,13 @@ function selectArrow(a){
   
 /* ОТРИСОВКА */  
 function renderArrows(){  
- rmRecompute(arrows);  
+ try{rmRecompute(arrows)}catch(e){console.log('ring error',e);arrows.forEach(a=>{a.ringPts=null})}  
  arrows.forEach(a=>{  
   syncArrowHandles(a);  
   
-  const g=geom(a.start,a.tip,a.controls,a.width,a.ringPts?rmScreen(a.ringPts):null);  
+  let ringS=null;  
+  try{ringS=a.ringPts?rmScreen(a.ringPts):null}catch(e){ringS=null}  
+  const g=geom(a.start,a.tip,a.controls,a.width,ringS);  
   const col=colorOf(a.color);  
   const dash=a.dashed?'10 8':'none';  
   const visible=activeArrowFilter==='all'||a.color===activeArrowFilter;  
