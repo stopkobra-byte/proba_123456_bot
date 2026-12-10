@@ -466,8 +466,377 @@ function loadArrows(){
  }  
 }  
   
+/* ===== РОВНЫЕ ДУГИ (кольцо / повороты) ===== */
+const RING_FIX=true;          /* false — вернуть как было */
+const RING_FIX_DASHED=true;   /* выравнивать и прерывистые, чтобы лежали ровно друг на друге */
+const RM_SCALE=268435456;     /* 2^28: единицы ≈ 0.35 м, считаем в плоскости карты */
+const RM_STEPS=24;            /* точек на участок сплайна */
+const RM_ARC_STEP=0.04;       /* шаг по дуге, рад (~2.3°) */
+
+function rmTo(p){
+ const s=Math.sin(p.lat*Math.PI/180);
+ return {
+  x:(p.lng+180)/360*RM_SCALE,
+  y:(0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*RM_SCALE
+ };
+}
+function rmFrom(p){
+ const lng=p.x/RM_SCALE*360-180;
+ const yy=(0.5-p.y/RM_SCALE)*2*Math.PI;
+ const lat=(2*Math.atan(Math.exp(yy))-Math.PI/2)*180/Math.PI;
+ return {lng:lng,lat:lat};
+}
+
+/* тот же плавный сплайн, что и раньше, только в плоскости карты */
+function rmSample(a){
+ const pts=[rmTo(a.start)].concat(a.controls.map(rmTo),[rmTo(a.tip)]);
+ const out=[];
+ for(let i=0;i<pts.length-1;i++){
+  const p0=pts[Math.max(0,i-1)],p1=pts[i],p2=pts[i+1],p3=pts[Math.min(pts.length-1,i+2)];
+  const c1={x:p1.x+(p2.x-p0.x)/6,y:p1.y+(p2.y-p0.y)/6};
+  const c2={x:p2.x-(p3.x-p1.x)/6,y:p2.y-(p3.y-p1.y)/6};
+  for(let k=0;k<RM_STEPS;k++){
+   const t=k/RM_STEPS,u=1-t;
+   out.push({
+    x:u*u*u*p1.x+3*u*u*t*c1.x+3*u*t*t*c2.x+t*t*t*p2.x,
+    y:u*u*u*p1.y+3*u*u*t*c1.y+3*u*t*t*c2.y+t*t*t*p2.y
+   });
+  }
+ }
+ out.push(pts[pts.length-1]);
+ return out;
+}
+
+/* круг по методу наименьших квадратов (Kasa) для P[i..j] */
+function rmFit(P,i,j){
+ const n=j-i+1;
+ let mx=0,my=0;
+ for(let k=i;k<=j;k++){mx+=P[k].x;my+=P[k].y}
+ mx/=n;my/=n;
+ let suu=0,suv=0,svv=0,suuu=0,svvv=0,suvv=0,svuu=0;
+ for(let k=i;k<=j;k++){
+  const u=P[k].x-mx,v=P[k].y-my;
+  suu+=u*u;suv+=u*v;svv+=v*v;
+  suuu+=u*u*u;svvv+=v*v*v;suvv+=u*v*v;svuu+=v*u*u;
+ }
+ const det=suu*svv-suv*suv;
+ if(Math.abs(det)<1e-9)return null;
+ const b1=0.5*(suuu+suvv),b2=0.5*(svvv+svuu);
+ const uc=(b1*svv-b2*suv)/det,vc=(b2*suu-b1*suv)/det;
+ const R=Math.sqrt(uc*uc+vc*vc+(suu+svv)/n);
+ if(!isFinite(R))return null;
+ return {cx:mx+uc,cy:my+vc,R:R};
+}
+
+/* оценка круга: отклонения и угол, который он охватывает */
+function rmEval(P,i,j,c){
+ let sum2=0,max=0,sweep=0,prev=null;
+ for(let k=i;k<=j;k++){
+  const dx=P[k].x-c.cx,dy=P[k].y-c.cy;
+  const d=Math.abs(Math.hypot(dx,dy)-c.R);
+  sum2+=d*d;if(d>max)max=d;
+  const ang=Math.atan2(dy,dx);
+  if(prev!==null){
+   let da=ang-prev;
+   while(da>Math.PI)da-=2*Math.PI;
+   while(da<-Math.PI)da+=2*Math.PI;
+   sweep+=da;
+  }
+  prev=ang;
+ }
+ return {rms:Math.sqrt(sum2/(j-i+1)),max:max,sweep:sweep};
+}
+
+/* направление линии в точке k должно совпадать с касательной к кругу (иначе это вход/выход, а не дуга) */
+function rmAligned(P,k,c){
+ const a=P[Math.max(0,k-1)],b=P[Math.min(P.length-1,k+1)];
+ const tx=b.x-a.x,ty=b.y-a.y;
+ const tl=Math.hypot(tx,ty);
+ const rx=P[k].x-c.cx,ry=P[k].y-c.cy;
+ const rl=Math.hypot(rx,ry);
+ if(tl<1e-9||rl<1e-9)return false;
+ /* касательная перпендикулярна радиусу: |cos между линией и радиусом| должен быть маленьким */
+ return Math.abs((tx*rx+ty*ry)/(tl*rl))<=0.45;
+}
+
+const RM_MIN_SWEEP=0.5;   /* минимум ~29° чтобы считать дугой */
+const RM_RMS=0.05,RM_MAX=0.14; /* допуск отклонения от круга (доля радиуса) */
+
+function rmOk(c,e){
+ return c&&c.R>2&&c.R<4000&&e.rms<=RM_RMS*c.R&&e.max<=RM_MAX*c.R;
+}
+
+/* ищем самую «круглую» дугу внутри P[lo..hi] */
+function rmFindArc(P,lo,hi){
+ const n=hi-lo+1;
+ if(n<8)return null;
+ const st=Math.max(1,Math.floor(n/45));
+ let best=null;
+ for(let i=lo;i<=hi-6;i+=st){
+  for(let j=i+6;j<=hi;j+=st){
+   const c=rmFit(P,i,j);
+   if(!c)continue;
+   const e=rmEval(P,i,j,c);
+   if(!rmOk(c,e))continue;
+   const sw=Math.abs(e.sweep);
+   if(sw<RM_MIN_SWEEP)continue;
+   if(!best||sw>best.sw)best={i:i,j:j,sw:sw};
+  }
+ }
+ if(!best)return null;
+ let i=best.i,j=best.j;
+ let c=rmFit(P,i,j);
+ /* растягиваем дугу в обе стороны, пока точки лежат на круге */
+ for(let pass=0;pass<3;pass++){
+  let ni=i,nj=j;
+  while(ni>lo){
+   const d=Math.abs(Math.hypot(P[ni-1].x-c.cx,P[ni-1].y-c.cy)-c.R);
+   if(d>RM_RMS*1.6*c.R||!rmAligned(P,ni-1,c))break;
+   ni--;
+  }
+  while(nj<hi){
+   const d=Math.abs(Math.hypot(P[nj+1].x-c.cx,P[nj+1].y-c.cy)-c.R);
+   if(d>RM_RMS*1.6*c.R||!rmAligned(P,nj+1,c))break;
+   nj++;
+  }
+  if(ni===i&&nj===j)break;
+  const c2=rmFit(P,ni,nj);
+  if(!c2)break;
+  const e2=rmEval(P,ni,nj,c2);
+  if(!rmOk(c2,e2))break;
+  i=ni;j=nj;c=c2;
+ }
+ /* обрезаем концы, где линия ещё идёт к кругу, а не по нему */
+ while(i<j-6&&!rmAligned(P,i,c))i++;
+ while(j>i+6&&!rmAligned(P,j,c))j--;
+ const e=rmEval(P,i,j,c);
+ if(Math.abs(e.sweep)<RM_MIN_SWEEP)return null;
+ return {i:i,j:j,cx:c.cx,cy:c.cy,R:c.R,sweep:Math.abs(e.sweep)};
+}
+
+/* все дуги одной линии (до 3) */
+function rmArcs(P){
+ const arcs=[];
+ let ranges=[[0,P.length-1]];
+ for(let it=0;it<3&&ranges.length;it++){
+  let bestArc=null,bestIdx=-1;
+  ranges.forEach((r,idx)=>{
+   const arc=rmFindArc(P,r[0],r[1]);
+   if(arc&&(!bestArc||arc.sweep>bestArc.sweep)){bestArc=arc;bestIdx=idx}
+  });
+  if(!bestArc)break;
+  arcs.push(bestArc);
+  const r=ranges.splice(bestIdx,1)[0];
+  if(bestArc.i-1-r[0]>=8)ranges.push([r[0],bestArc.i-1]);
+  if(r[1]-(bestArc.j+1)>=8)ranges.push([bestArc.j+1,r[1]]);
+ }
+ return arcs;
+}
+
+/* общий пересчёт: кольцо и дуги всех линий (только если что-то изменилось) */
+let rmSig='';
+function rmRecompute(list){
+ let sig=RING_FIX?'1':'0';
+ list.forEach(a=>{sig+='|'+a.color+(a.dashed?'d':'s')+JSON.stringify([a.start,a.tip,a.controls])});
+ if(sig===rmSig)return;
+ rmSig=sig;
+ const items=[];
+ list.forEach(a=>{
+  a.ringPts=null;
+  if(!RING_FIX)return;
+  if(a.dashed&&!RING_FIX_DASHED)return;
+  const key=JSON.stringify([a.start,a.tip,a.controls]);
+  if(a._rmKey!==key||!a._rmP){
+   a._rmKey=key;
+   a._rmP=rmSample(a);
+   a._rmArcs=rmArcs(a._rmP);
+  }
+  a._rmArcs.forEach(arc=>items.push({a:a,arc:arc,cx:arc.cx,cy:arc.cy,R:arc.R}));
+ });
+ if(!items.length)return;
+
+ /* 1. группируем дуги по общему центру (круговое движение = один центр) */
+ const groups=[];
+ items.filter(it=>it.arc.sweep>=1.75)
+  .sort((p,q)=>q.R*q.arc.sweep-p.R*p.arc.sweep)
+  .forEach(it=>{
+   let g=null;
+   for(const gg of groups){
+    if(Math.hypot(it.cx-gg.cx,it.cy-gg.cy)<=0.3*Math.max(it.R,gg.R)){g=gg;break}
+   }
+   if(!g){g={cx:it.cx,cy:it.cy,R:it.R,w:0,items:[]};groups.push(g)}
+   const w=it.R*it.arc.sweep;
+   g.cx=(g.cx*g.w+it.cx*w)/(g.w+w);
+   g.cy=(g.cy*g.w+it.cy*w)/(g.w+w);
+   g.w+=w;g.items.push(it);
+  });
+
+ /* 2. короткие дуги подтягиваем к центру группы, если они на него «похожи» */
+ items.forEach(it=>{
+  it.g=null;
+  let bestRms=1e9;
+  groups.forEach(g=>{
+   const P=it.a._rmP;
+   let s=0,s2=0,mx=0,cnt=0;
+   for(let k=it.arc.i;k<=it.arc.j;k++){
+    const d=Math.hypot(P[k].x-g.cx,P[k].y-g.cy);
+    s+=d;cnt++;
+   }
+   const R=s/cnt;
+   for(let k=it.arc.i;k<=it.arc.j;k++){
+    const d=Math.abs(Math.hypot(P[k].x-g.cx,P[k].y-g.cy)-R);
+    s2+=d*d;if(d>mx)mx=d;
+   }
+   const rms=Math.sqrt(s2/cnt);
+   if(rms<=RM_RMS*R&&mx<=RM_MAX*R&&rms/R<bestRms){bestRms=rms/R;it.g=g;it.gR=R}
+  });
+  if(it.g){it.cx=it.g.cx;it.cy=it.g.cy;it.R=it.gR}
+ });
+
+ /* у одной линии оставляем главную дугу и только те остальные, что не примыкают к ней
+    (примыкающие — это просто изгиб входа/выхода: не трогаем, чтобы не было изломов) */
+ const kept=[];
+ const perArrow=new Map();
+ items.forEach(it=>{if(!perArrow.has(it.a))perArrow.set(it.a,[]);perArrow.get(it.a).push(it)});
+ perArrow.forEach(arr=>{
+  arr.sort((p,q)=>q.arc.sweep-p.arc.sweep);
+  const mine=[];
+  arr.forEach((it,idx)=>{
+   if(idx>0&&it.arc.sweep<0.8)return;
+   const touch=mine.some(o=>it.arc.i<=o.arc.j+8&&o.arc.i<=it.arc.j+8);
+   if(!touch)mine.push(it);
+  });
+  mine.forEach(it=>kept.push(it));
+ });
+ items.length=0;
+ kept.forEach(it=>items.push(it));
+
+ /* 3. в каждой группе линии одного цвета садим на один радиус (одна полоса) */
+ groups.forEach(g=>{
+  const mem=items.filter(it=>it.g===g).sort((p,q)=>p.R-q.R);
+  const lanes=[];
+  mem.forEach(it=>{
+   let lane=null;
+   for(const l of lanes){
+    const same=l.colors.has(it.a.color);
+    const tol=same?0.22:0.05;
+    if(Math.abs(it.R-l.R)<=tol*Math.min(it.R,l.R)){lane=l;break}
+   }
+   if(!lane){lane={R:it.R,w:0,colors:new Set(),items:[]};lanes.push(lane)}
+   const w=it.R*it.arc.sweep;
+   lane.R=(lane.R*lane.w+it.R*w)/(lane.w+w);
+   lane.w+=w;lane.colors.add(it.a.color);lane.items.push(it);
+  });
+  lanes.forEach(l=>l.items.forEach(it=>{it.R=l.R}));
+ });
+
+ /* 4. строим итоговые точки линии */
+ const byArrow=new Map();
+ items.forEach(it=>{
+  if(!byArrow.has(it.a))byArrow.set(it.a,[]);
+  byArrow.get(it.a).push(it);
+ });
+ byArrow.forEach((its,a)=>{
+  a.ringPts=rmBuild(a._rmP,its);
+ });
+}
+
+function rmSmooth(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
+
+function rmBuild(P,its){
+ const n=P.length;
+ const s=[0];
+ for(let k=1;k<n;k++)s.push(s[k-1]+Math.hypot(P[k].x-P[k-1].x,P[k].y-P[k-1].y));
+ const total=s[n-1];
+ const dx=new Array(n).fill(0),dy=new Array(n).fill(0);
+ const inArc=new Array(n).fill(-1);
+ its.forEach((it,id)=>{for(let k=it.arc.i;k<=it.arc.j;k++)inArc[k]=id});
+
+ its.forEach((it,id)=>{
+  const dbi=(()=>{const vx=P[it.arc.i].x-it.cx,vy=P[it.arc.i].y-it.cy;return Math.abs(Math.hypot(vx,vy)-it.R)})();
+  const dbj=(()=>{const vx=P[it.arc.j].x-it.cx,vy=P[it.arc.j].y-it.cy;return Math.abs(Math.hypot(vx,vy)-it.R)})();
+  const Lr=Math.min(Math.max(0.6*it.R,5*Math.max(dbi,dbj)),0.45*total);
+  const proj=k=>{
+   const vx=P[k].x-it.cx,vy=P[k].y-it.cy;
+   const len=Math.hypot(vx,vy)||1;
+   return {x:it.cx+vx/len*it.R-P[k].x,y:it.cy+vy/len*it.R-P[k].y};
+  };
+  for(let k=it.arc.i;k<=it.arc.j;k++){
+   const d=proj(k);dx[k]=d.x;dy[k]=d.y;
+  }
+  const db=[proj(it.arc.i),proj(it.arc.j)];
+  for(let k=it.arc.i-1;k>=0&&inArc[k]<0;k--){
+   const w=rmSmooth(1-(s[it.arc.i]-s[k])/Lr);
+   if(w<=0)break;
+   if(Math.hypot(db[0].x*w,db[0].y*w)>Math.hypot(dx[k],dy[k])){dx[k]=db[0].x*w;dy[k]=db[0].y*w}
+  }
+  for(let k=it.arc.j+1;k<n&&inArc[k]<0;k++){
+   const w=rmSmooth(1-(s[k]-s[it.arc.j])/Lr);
+   if(w<=0)break;
+   if(Math.hypot(db[1].x*w,db[1].y*w)>Math.hypot(dx[k],dy[k])){dx[k]=db[1].x*w;dy[k]=db[1].y*w}
+  }
+ });
+
+ /* начало и кончик линии остаются на месте */
+ const pin=Math.min(0.5*(its.reduce((m,it)=>Math.max(m,it.R),0)),0.3*total)||1;
+ for(let k=0;k<n;k++){
+  const w=rmSmooth(s[k]/pin)*rmSmooth((total-s[k])/pin);
+  dx[k]*=w;dy[k]*=w;
+ }
+
+ /* собираем точки, внутри дуг добавляем промежуточные — чтобы круг был гладкий */
+ const out=[],fixed=[];
+ for(let k=0;k<n;k++){
+  out.push({x:P[k].x+dx[k],y:P[k].y+dy[k]});
+  {
+   const id=inArc[k];
+   fixed.push(id>=0&&k>its[id].arc.i+1&&k<its[id].arc.j-1);
+  }
+  if(k<n-1&&inArc[k]>=0&&inArc[k]===inArc[k+1]){
+   const it=its[inArc[k]];
+   const a0=Math.atan2(P[k].y-it.cy,P[k].x-it.cx);
+   let da=Math.atan2(P[k+1].y-it.cy,P[k+1].x-it.cx)-a0;
+   while(da>Math.PI)da-=2*Math.PI;
+   while(da<-Math.PI)da+=2*Math.PI;
+   const m=Math.floor(Math.abs(da)/RM_ARC_STEP);
+   for(let q=1;q<=m;q++){
+    const f=q/(m+1),ang=a0+da*f;
+    const wq=rmSmooth(s[k]/pin)*rmSmooth((total-s[k])/pin);
+    const ex=it.cx+Math.cos(ang)*it.R,ey=it.cy+Math.sin(ang)*it.R;
+    const ox=P[k].x+(P[k+1].x-P[k].x)*f,oy=P[k].y+(P[k+1].y-P[k].y)*f;
+    out.push({x:ox+(ex-ox)*wq,y:oy+(ey-oy)*wq});
+    fixed.push(k>its[inArc[k]].arc.i+1&&k+1<its[inArc[k]].arc.j-1);
+   }
+  }
+ }
+ /* лёгкое сглаживание стыков дуги с остальной линией (дуга и концы не двигаются) */
+ for(let pass=0;pass<8;pass++){
+  const nx=out.map(p=>({x:p.x,y:p.y}));
+  for(let k=1;k<out.length-1;k++){
+   if(fixed[k])continue;
+   nx[k].x=(out[k-1].x+2*out[k].x+out[k+1].x)/4;
+   nx[k].y=(out[k-1].y+2*out[k].y+out[k+1].y)/4;
+  }
+  for(let k=0;k<out.length;k++){out[k]=nx[k]}
+ }
+ return out;
+}
+
+/* перевод точек плоскости карты в экран */
+function rmScreen(list){
+ if(map.getPitch()<0.5){
+  const o=list[0];
+  const p0=map.project(rmFrom(o)),
+        px=map.project(rmFrom({x:o.x+1000,y:o.y})),
+        py=map.project(rmFrom({x:o.x,y:o.y+1000}));
+  const ax=(px.x-p0.x)/1000,ay=(px.y-p0.y)/1000,bx=(py.x-p0.x)/1000,by=(py.y-p0.y)/1000;
+  return list.map(q=>({x:p0.x+(q.x-o.x)*ax+(q.y-o.y)*bx,y:p0.y+(q.x-o.x)*ay+(q.y-o.y)*by}));
+ }
+ return list.map(q=>map.project(rmFrom(q)));
+}
+
 /* ПЛАВНАЯ ЛИНИЯ ЧЕРЕЗ ВСЕ ТОЧКИ */  
-function geom(s0,t0,controls,width){  
+function geom(s0,t0,controls,width,ring){  
  const pts=[  
   project(s0),  
   ...controls.map(project),  
@@ -476,32 +845,46 @@ function geom(s0,t0,controls,width){
   
  let d='M '+pts[0].x+' '+pts[0].y;  
   
- for(let i=0;i<pts.length-1;i++){  
-  const p0=pts[Math.max(0,i-1)];  
-  const p1=pts[i];  
-  const p2=pts[i+1];  
-  const p3=pts[Math.min(pts.length-1,i+2)];  
+ if(ring&&ring.length>1){  
+  /* выровненная линия: ровные дуги вместо волнистого сплайна */  
+  for(let i=1;i<ring.length;i++){  
+   d+=' L '+ring[i].x.toFixed(2)+' '+ring[i].y.toFixed(2);  
+  }  
+ }else{  
+  for(let i=0;i<pts.length-1;i++){  
+   const p0=pts[Math.max(0,i-1)];  
+   const p1=pts[i];  
+   const p2=pts[i+1];  
+   const p3=pts[Math.min(pts.length-1,i+2)];  
   
-  const c1={  
-   x:p1.x+(p2.x-p0.x)/6,  
-   y:p1.y+(p2.y-p0.y)/6  
-  };  
-  const c2={  
-   x:p2.x-(p3.x-p1.x)/6,  
-   y:p2.y-(p3.y-p1.y)/6  
-  };  
+   const c1={  
+    x:p1.x+(p2.x-p0.x)/6,  
+    y:p1.y+(p2.y-p0.y)/6  
+   };  
+   const c2={  
+    x:p2.x-(p3.x-p1.x)/6,  
+    y:p2.y-(p3.y-p1.y)/6  
+   };  
   
-  d+=' C '+c1.x+' '+c1.y+' '+c2.x+' '+c2.y+' '+p2.x+' '+p2.y;  
+   d+=' C '+c1.x+' '+c1.y+' '+c2.x+' '+c2.y+' '+p2.x+' '+p2.y;  
+  }  
  }  
   
- const prev=pts[pts.length-2];  
  const t=pts[pts.length-1];  
+ let head=Math.max(11,width*3.5);  
+ head=Math.min(head,Math.max(6,Math.hypot(t.x-pts[0].x,t.y-pts[0].y)*0.6));  
+  
+ let prev=pts[pts.length-2];  
+ if(ring&&ring.length>1){  
+  prev=ring[ring.length-2];  
+  for(let i=ring.length-2;i>=0;i--){  
+   prev=ring[i];  
+   if(Math.hypot(t.x-prev.x,t.y-prev.y)>=head)break;  
+  }  
+ }  
  let dx=t.x-prev.x,dy=t.y-prev.y;  
  let len=Math.hypot(dx,dy)||1;  
  dx/=len;dy/=len;  
-  
- let head=Math.max(11,width*3.5);  
- head=Math.min(head,Math.max(6,Math.hypot(t.x-pts[0].x,t.y-pts[0].y)*0.6));  
  const half=Math.max(4,head*0.4);  
  const bx=t.x-dx*head,by=t.y-dy*head;  
  const px=-dy*half,py=dx*half;  
@@ -658,10 +1041,11 @@ function selectArrow(a){
   
 /* ОТРИСОВКА */  
 function renderArrows(){  
+ rmRecompute(arrows);  
  arrows.forEach(a=>{  
   syncArrowHandles(a);  
   
-  const g=geom(a.start,a.tip,a.controls,a.width);  
+  const g=geom(a.start,a.tip,a.controls,a.width,a.ringPts?rmScreen(a.ringPts):null);  
   const col=colorOf(a.color);  
   const dash=a.dashed?'10 8':'none';  
   const visible=activeArrowFilter==='all'||a.color===activeArrowFilter;  
@@ -1417,6 +1801,20 @@ function exportAll(){
   const coordinates=[];  
   const steps=100;  
   
+  if(a.ringPts){  
+   a.ringPts.forEach(q=>{const l=rmFrom(q);coordinates.push([l.lng,l.lat])});  
+   features.push({  
+    type:'Feature',  
+    properties:{  
+     kind:'arrow',color:a.color,width:a.width,dashed:a.dashed,id:a.id,  
+     start:[a.start.lng,a.start.lat],tip:[a.tip.lng,a.tip.lat],  
+     controls:a.controls.map(p=>[p.lng,p.lat])  
+    },  
+    geometry:{type:'LineString',coordinates}  
+   });  
+   return;  
+  }  
+  
   const screenPoints=[  
    project(a.start),  
    ...a.controls.map(project),  
@@ -1578,4 +1976,4 @@ map.on('load',function(){
   
 map.on('error',e=>console.log(e));  
 </script>  </body>  
-  </html>
+    </html>
