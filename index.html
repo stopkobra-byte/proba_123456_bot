@@ -183,6 +183,7 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
  <div class="qrow"><button class="quick-color" data-draw-color="yellow" style="background:#f0c419" title="Жёлтая стрелка"></button><button class="quick-recolor" data-recolor="yellow" disabled style="background:#f0c419" title="Перекрасить выбранную стрелку: жёлтая">✓</button></div>  
  <div class="qrow"><button class="quick-color" data-draw-color="blue" style="background:#1769d2" title="Синяя стрелка"></button><button class="quick-recolor" data-recolor="blue" disabled style="background:#1769d2" title="Перекрасить выбранную стрелку: синяя">✓</button></div>  
  <div class="qrow"><button class="quick-color" data-draw-color="pink" style="background:#ed55a6" title="Розовая стрелка"></button><button class="quick-recolor" data-recolor="pink" disabled style="background:#ed55a6" title="Перекрасить выбранную стрелку: розовая">✓</button></div>  
+ <div class="qrow"><button class="quick-color" data-draw-color="white" style="background:#ffffff;border-color:#9aa0a6" title="Белая стрелка"></button><button class="quick-recolor" data-recolor="white" disabled style="background:#ffffff;color:#555;text-shadow:none" title="Перекрасить выбранную стрелку: белая">✓</button></div>  
  <button class="quick-icon" data-icon="light" title="Светофор"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="30" y="5" width="40" height="90" rx="10" fill="#222" stroke="#fff" stroke-width="3"/><circle cx="50" cy="27" r="10" fill="#e62222"/><circle cx="50" cy="50" r="10" fill="#f0c419"/><circle cx="50" cy="73" r="10" fill="#19c24a"/></svg></button>  
  <button class="quick-icon" data-icon="main" title="Знак: Главная дорога"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="19" y="19" width="62" height="62" rx="7" transform="rotate(45 50 50)" fill="#fff" stroke="#000" stroke-width="2.4"/><rect x="23" y="23" width="54" height="54" rx="5" transform="rotate(45 50 50)" fill="none" stroke="#000" stroke-width="1.4"/><rect x="33" y="33" width="34" height="34" rx="5" transform="rotate(45 50 50)" fill="#FFCB00" stroke="#000" stroke-width="2.2"/></svg></button>  
 <button class="quick-icon" data-icon="stop" title="Знак: СТОП"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><polygon points="92.5,67.6 67.6,92.5 32.4,92.5 7.5,67.6 7.5,32.4 32.4,7.5 67.6,7.5 92.5,32.4" fill="#d00000" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><polygon points="88,66 66,88 34,88 12,66 12,34 34,12 66,12 88,34" fill="none" stroke="#fff" stroke-width="2.5"/><text x="50" y="59" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="bold" font-size="24" fill="#fff">СТОП</text></svg></button>  
@@ -199,6 +200,7 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
  <button class="filter-color" data-color="yellow" style="background:#f0c419"></button>  
  <button class="filter-color" data-color="blue" style="background:#1769d2"></button>  
  <button class="filter-color" data-color="pink" style="background:#ed55a6"></button>  
+ <button class="filter-color" data-color="white" style="background:#ffffff"></button>  
 </div>  <div class="panel" id="panel">  
  <div class="title">GRODNO DRIVE</div>  
  <div id="status">Загрузка карты...</div>     <div style="display:none"><div class="sub">Территория</div>  
@@ -216,6 +218,7 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
   <button id="addYellow" class="yellow">ЖЁЛТАЯ</button>  
   <button id="addBlue" class="blue">СИНЯЯ</button>  
   <button id="addPink" class="pink">РОЗОВАЯ</button>  
+  <button id="addWhite">БЕЛАЯ</button>  
  </div>   <div class="sep"></div>  
  <div class="sub">Цвет выбранной стрелки</div>  
  <div class="color-tools">  
@@ -224,6 +227,7 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
   <button id="colorYellow" class="yellow" disabled>ЖЁЛТЫЙ</button>  
   <button id="colorBlue" class="blue" disabled>СИНИЙ</button>  
   <button id="colorPink" class="pink" disabled>РОЗОВЫЙ</button>  
+  <button id="colorWhite" disabled>БЕЛЫЙ</button>  
  </div>   <div class="row" style="margin-top:7px">  
   <button id="arrDel" class="gray" disabled>УДАЛИТЬ</button>  
  </div>   </div><div class="row" id="arrCtl" style="display:none">  
@@ -363,14 +367,14 @@ function sv(tag,attrs){
 function colorOf(color){  
  const colors={  
   green:'#19c24a',red:'#e62222',yellow:'#f0c419',  
-  blue:'#1769d2',pink:'#ed55a6'  
+  blue:'#1769d2',pink:'#ed55a6',white:'#ffffff'  
  };  
  return colors[color]||'#19c24a';  
 }  
   
 const colorNames={  
  green:'Зелёный',red:'Красный',yellow:'Жёлтый',  
- blue:'Синий',pink:'Розовый'  
+ blue:'Синий',pink:'Розовый',white:'Белый'  
 };  
   
 function project(p){return map.project([p.lng,p.lat])}  
@@ -612,7 +616,7 @@ function createArrow(color,start,tip,control,width,save,dashed){
 function updateColorButtons(){  
  const ids={  
   green:'colorGreen',red:'colorRed',yellow:'colorYellow',  
-  blue:'colorBlue',pink:'colorPink'  
+  blue:'colorBlue',pink:'colorPink',white:'colorWhite'  
  };  
  Object.keys(ids).forEach(color=>{  
   const button=document.getElementById(ids[color]);  
@@ -896,7 +900,7 @@ function setArmed(color){
   
  const buttons={  
   green:'addGreen',red:'addRed',yellow:'addYellow',  
-  blue:'addBlue',pink:'addPink'  
+  blue:'addBlue',pink:'addPink',white:'addWhite'  
  };  
  Object.keys(buttons).forEach(key=>{  
   document.getElementById(buttons[key]).classList.toggle('active',color===key);  
@@ -938,6 +942,18 @@ document.getElementById('quickRemovePoint').addEventListener('click',function(e)
   
 document.getElementById('quickDash').addEventListener('click',function(e){  
  e.preventDefault();e.stopPropagation();  
+ if(selected&&!armedColor){  
+  /* выбрана готовая стрелка — переключаем её саму */
+  selected.dashed=!selected.dashed;  
+  newArrowDashed=selected.dashed;  
+  arrowOrderDirty=true;  
+  document.getElementById('arrStyle').textContent=selected.dashed?'СДЕЛАТЬ СПЛОШНОЙ':'СДЕЛАТЬ ПРЕРЫВИСТОЙ';  
+  renderArrows();  
+  saveArrows();  
+  updateQuickButtons();  
+  setStatus(selected.dashed?'Стрелка теперь прерывистая.':'Стрелка теперь сплошная.');  
+  return;  
+ }  
  newArrowDashed=!newArrowDashed;  
  updateQuickButtons();  
  setStatus(newArrowDashed?'Новые стрелки будут прерывистыми.':'Новые стрелки будут сплошными.');  
@@ -1404,13 +1420,15 @@ bind('addGreen',()=>setArmed(armedColor==='green'?null:'green'));
 bind('addRed',()=>setArmed(armedColor==='red'?null:'red'));  
 bind('addYellow',()=>setArmed(armedColor==='yellow'?null:'yellow'));  
 bind('addBlue',()=>setArmed(armedColor==='blue'?null:'blue'));  
-bind('addPink',()=>setArmed(armedColor==='pink'?null:'pink'));  
+bind('addPink',()=>setArmed(armedColor==='pink'?null:'pink'));
+bind('addWhite',()=>setArmed(armedColor==='white'?null:'white'));  
   
 bind('colorGreen',()=>changeSelectedColor('green'));  
 bind('colorRed',()=>changeSelectedColor('red'));  
 bind('colorYellow',()=>changeSelectedColor('yellow'));  
 bind('colorBlue',()=>changeSelectedColor('blue'));  
-bind('colorPink',()=>changeSelectedColor('pink'));  
+bind('colorPink',()=>changeSelectedColor('pink'));
+bind('colorWhite',()=>changeSelectedColor('white'));  
   
 bind('arrDel',()=>{if(selectedIcon)deleteIcon();else deleteArrow();});  
 bind('arrStyle',toggleArrowStyle);  
@@ -1634,4 +1652,4 @@ map.on('load',function(){
   
 map.on('error',e=>console.log(e));  
 </script>  </body>  
-    </html>
+  </html>
