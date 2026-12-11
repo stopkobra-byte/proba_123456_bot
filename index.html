@@ -78,7 +78,7 @@ button.active{outline:3px solid #222}
 }
 @keyframes arrowBlink{
  0%,100%{opacity:1}
- 50%{opacity:.82}
+ 50%{opacity:.6}
 }
 .arrow-blink{
  animation:arrowBlink 1.5s ease-in-out infinite;
@@ -574,6 +574,17 @@ function createArrow(color,start,tip,control,width,save,dashed){
  a.elHit=sv('path',{'class':'arrow-hit'});  
  a.g.appendChild(a.elHalo);  
  a.g.appendChild(a.elLine);  
+ /* БЕГУЩАЯ ВСПЫШКА ДЛЯ ПРЕРЫВИСТЫХ: яркое «окно» бежит от начала к концу */
+ a.elMask=sv('mask',{id:'amask'+a.id,maskUnits:'userSpaceOnUse',x:-20000,y:-20000,width:40000,height:40000});
+ a.elWin=sv('path',{fill:'none',stroke:'#fff','stroke-linecap':'butt'});
+ a.elMask.appendChild(a.elWin);
+ a.gGlow=sv('g',{mask:'url(#amask'+a.id+')'});
+ a.elGlowHalo=sv('path',{fill:'none',stroke:'#fff','stroke-linecap':'round','stroke-linejoin':'round'});
+ a.elGlowLine=sv('path',{fill:'none','stroke-linecap':'round','stroke-linejoin':'round'});
+ a.gGlow.appendChild(a.elGlowHalo);
+ a.gGlow.appendChild(a.elGlowLine);
+ a.g.appendChild(a.elMask);
+ a.g.appendChild(a.gGlow);
  a.g.appendChild(a.elHead);  
  a.g.appendChild(a.elHit);  
  arrowSvg.insertBefore(a.g,tmpG);  
@@ -676,6 +687,25 @@ function renderArrows(){
   a.elHead.setAttribute('stroke','#fff');  
   a.elHead.setAttribute('stroke-width','1');  
   a.elHead.setAttribute('opacity',String(opacity));  
+
+  /* прерывистые: основа притушена, поверх бежит яркая вспышка */
+  const blinkOn=a.dashed&&visible;
+  a.gGlow.style.display=blinkOn?'':'none';
+  a.elLine.setAttribute('opacity',a.dashed?'0.4':String(opacity));
+  a.elHalo.setAttribute('opacity',a.dashed?'0.4':String(opacity));
+  a.blinkOn=blinkOn;a.blinkZs=zs;
+  if(blinkOn){
+   a.elWin.setAttribute('d',g.d);
+   a.elGlowHalo.setAttribute('d',g.d);
+   a.elGlowHalo.setAttribute('stroke-width',String(wz+3*zs));
+   a.elGlowHalo.setAttribute('stroke-dasharray',dash);
+   a.elGlowLine.setAttribute('d',g.d);
+   a.elGlowLine.setAttribute('stroke',col);
+   a.elGlowLine.setAttribute('stroke-width',String(wz));
+   a.elGlowLine.setAttribute('stroke-dasharray',dash);
+   a.elWin.setAttribute('stroke-width',String(wz*4+12));
+   a.winLen=null;
+  }
   
   a.elHit.setAttribute('d',g.d);  
   a.elHit.style.pointerEvents=(armedColor||!visible)?'none':'stroke';  
@@ -719,6 +749,25 @@ function renderArrows(){
  }  
 }  
   
+/* АНИМАЦИЯ: вспышка бежит по прерывистой стрелке от начала к концу */
+(function blinkLoop(ts){
+ const T=2200;
+ arrows.forEach(a=>{
+  if(!a.blinkOn||!a.elWin)return;
+  try{
+   if(a.winLen==null)a.winLen=a.elWin.getTotalLength();
+   const len=a.winLen;
+   if(!len)return;
+   const win=Math.max(30,70*a.blinkZs);
+   const p=((ts+a.id*370)%T)/T;
+   const pos=-win+p*(len+win*2);
+   a.elWin.setAttribute('stroke-dasharray',win+' '+(len*2+win));
+   a.elWin.setAttribute('stroke-dashoffset',String(-pos));
+  }catch(e){}
+ });
+ requestAnimationFrame(blinkLoop);
+})(0);
+
 /* ДОБАВЛЕНИЕ ДОПОЛНИТЕЛЬНОЙ ТОЧКИ */  
 function addControlPoint(){  
  if(armedColor){  
