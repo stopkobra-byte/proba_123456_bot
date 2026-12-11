@@ -48,9 +48,9 @@ button.active{outline:3px solid #222}
   
 .qrow{display:flex;gap:3px}
 .quick-recolor{
- width:18px;height:18px;min-width:18px;min-height:18px;
+ width:24px;height:24px;min-width:24px;min-height:24px;
  padding:0;border:1px solid white;border-radius:4px;
- color:#fff;font-size:12px;font-weight:bold;line-height:1;
+ color:#fff;font-size:15px;font-weight:bold;line-height:1;
  text-shadow:0 0 2px #000;
 }
 .quick-recolor:disabled{opacity:.35}
@@ -62,17 +62,17 @@ button.active{outline:3px solid #222}
  background:none;box-shadow:none;  
 }  
 .quick-color{  
- width:18px;height:18px;min-width:18px;min-height:18px;  
+ width:24px;height:24px;min-width:24px;min-height:24px;  
  padding:0;border:1px solid white;border-radius:4px;opacity:.95;  
 }  
 .quick-color.active{outline:2px solid white;transform:scale(1.08)}  
 .quick-dash,.quick-cancel,.quick-add,.quick-remove{  
- width:18px;height:18px;min-width:18px;min-height:18px;  
- padding:0;border:1px solid white;border-radius:4px;font-size:9px;  
+ width:24px;height:24px;min-width:24px;min-height:24px;  
+ padding:0;border:1px solid white;border-radius:4px;font-size:12px;  
 }  
-.quick-dash{background:#333;font-size:9px}  
-.quick-add{background:#1769d2;font-size:13px;line-height:1}  
-.quick-remove{background:#555;font-size:13px;line-height:1}  
+.quick-dash{background:#333;font-size:12px}  
+.quick-add{background:#1769d2;font-size:17px;line-height:1}  
+.quick-remove{background:#555;font-size:17px;line-height:1}  
 .quick-add:disabled,.quick-remove:disabled{opacity:.4}  
 .quick-cancel{background:#b52b35;font-size:18px}  
   
@@ -89,7 +89,7 @@ button.active{outline:3px solid #222}
  50%{opacity:.82}
 }
 .arrow-blink{
- animation:arrowBlink 1.5s ease-in-out infinite;
+ animation:none;
 }  
 .arrow-hit{  
  fill:none;stroke:transparent;stroke-width:30;stroke-linecap:round;  
@@ -145,7 +145,7 @@ body.armed #arrowSvg{pointer-events:none}
 
 /* ЗНАКИ */
 .quick-icon{
- width:18px;height:18px;min-width:18px;min-height:18px;
+ width:24px;height:24px;min-width:24px;min-height:24px;
  padding:1px;border:1px solid white;border-radius:4px;background:#f2f2f2
 }
 .quick-icon svg{width:100%;height:100%;display:block;pointer-events:none}
@@ -154,7 +154,7 @@ body.armed #arrowSvg{pointer-events:none}
  position:absolute;z-index:4;transform:translate(-50%,-50%);
  pointer-events:auto;touch-action:none;cursor:pointer
 }
-.map-icon svg{width:100%;height:100%;display:block;pointer-events:none}
+.map-icon svg{width:100%;height:100%;display:block;pointer-events:none;overflow:visible}
 .map-icon.sel{outline:2px dashed #fff;outline-offset:3px;border-radius:6px}
 body.armed .map-icon,body.armed-icon .map-icon{pointer-events:none}
 .icon-resize{
@@ -337,6 +337,8 @@ const arrowLayer=document.getElementById('arrowLayer');
 const arrowSvg=document.getElementById('arrowSvg');  
   
 let arrows=[];  
+let arrowOrderDirty=true;  
+let bulkLoad=false;  
 let selected=null;  
 let arrowId=0;  
 let armedColor=null;  
@@ -423,6 +425,7 @@ function saveArrows(){
 }  
   
 function loadArrows(){  
+ bulkLoad=true;  
  try{  
   const data=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');  
   if(!Array.isArray(data))return;  
@@ -454,14 +457,12 @@ function loadArrows(){
   if(arrows.length)setStatus('Карта загружена. Стрелок восстановлено: '+arrows.length);  
  }catch(e){  
   console.log('Ошибка загрузки стрелок',e);  
+ }finally{  
+  bulkLoad=false;  
  }  
 }  
   
 /* ПЛАВНАЯ ЛИНИЯ ЧЕРЕЗ ВСЕ ТОЧКИ */  
-/* МАСШТАБ СТРЕЛОК И ЗНАЧКОВ ОТ ЗУМА: на зуме 18 и ближе — как есть, при отдалении уменьшаются вместе с картой */
-function zoomScale(){
- return Math.max(0.2,Math.min(1,Math.pow(2,map.getZoom()-18)));
-}
 function geom(s0,t0,controls,width){  
  const pts=[  
   project(s0),  
@@ -495,10 +496,9 @@ function geom(s0,t0,controls,width){
  let len=Math.hypot(dx,dy)||1;  
  dx/=len;dy/=len;  
   
- const zs=zoomScale();
- let head=Math.max(11*zs,width*3.5);  
- head=Math.min(head,Math.max(6*zs,Math.hypot(t.x-pts[0].x,t.y-pts[0].y)*0.6));  
- const half=Math.max(4*zs,head*0.4);  
+ let head=Math.max(11,width*3.5);  
+ head=Math.min(head,Math.max(6,Math.hypot(t.x-pts[0].x,t.y-pts[0].y)*0.6));  
+ const half=Math.max(4,head*0.4);  
  const bx=t.x-dx*head,by=t.y-dy*head;  
  const px=-dy*half,py=dx*half;  
   
@@ -599,8 +599,9 @@ function createArrow(color,start,tip,control,width,save,dashed){
  });  
   
  arrows.push(a);  
+ arrowOrderDirty=true;  
  syncArrowHandles(a);  
- renderArrows();  
+ if(!bulkLoad)renderArrows();  
  if(save)saveArrows();  
  return a;  
 }  
@@ -654,13 +655,33 @@ function selectArrow(a){
   
 /* ОТРИСОВКА */  
 function renderArrows(){  
+ const vw=window.innerWidth,vh=window.innerHeight,mg=150;
  arrows.forEach(a=>{  
+  /* стрелки далеко за экраном не рисуем — карта двигается плавнее */
+  if(a!==selected){
+   const p0=project(a.start),p1=project(a.tip);
+   let x0=Math.min(p0.x,p1.x),x1=Math.max(p0.x,p1.x),y0=Math.min(p0.y,p1.y),y1=Math.max(p0.y,p1.y);
+   for(let i=0;i<a.controls.length;i++){
+    const c=project(a.controls[i]);
+    if(c.x<x0)x0=c.x;if(c.x>x1)x1=c.x;if(c.y<y0)y0=c.y;if(c.y>y1)y1=c.y;
+   }
+   if(x1<-mg||x0>vw+mg||y1<-mg||y0>vh+mg){
+    if(!a._off){
+     a._off=true;
+     a.g.style.display='none';
+     a.hAnchor.style.display='none';a.hTip.style.display='none';
+     a.handles.forEach(h=>h.style.display='none');
+     a._hs=false;
+    }
+    return;
+   }
+  }
+  a._off=false;
   syncArrowHandles(a);  
   
-  const zs=zoomScale(),wz=a.width*zs;
-  const g=geom(a.start,a.tip,a.controls,wz);  
+  const g=geom(a.start,a.tip,a.controls,a.width);  
   const col=colorOf(a.color);  
-  const dash=a.dashed?(10*zs)+' '+(8*zs):'none';  
+  const dash=a.dashed?'10 8':'none';  
   const visible=activeArrowFilter==='all'||a.color===activeArrowFilter;  
   const opacity=1;  
   a.g.style.display=visible?'':'none';
@@ -669,13 +690,13 @@ function renderArrows(){
   a.elHalo.setAttribute('d',g.d);  
   a.elHalo.setAttribute('stroke','#fff');  
   a.elHalo.setAttribute('stroke-opacity',a===selected?'0.95':'0.6');  
-  a.elHalo.setAttribute('stroke-width',String(wz+(a===selected?5:2)*zs));  
+  a.elHalo.setAttribute('stroke-width',String(a.width+(a===selected?5:2)));  
   a.elHalo.setAttribute('stroke-dasharray',dash);  
   a.elHalo.setAttribute('opacity',String(opacity));  
   
   a.elLine.setAttribute('d',g.d);  
   a.elLine.setAttribute('stroke',col);  
-  a.elLine.setAttribute('stroke-width',String(wz));  
+  a.elLine.setAttribute('stroke-width',String(a.width));  
   a.elLine.setAttribute('stroke-dasharray',dash);  
   a.elLine.setAttribute('opacity',String(opacity));  
   
@@ -688,29 +709,38 @@ function renderArrows(){
   a.elHit.setAttribute('d',g.d);  
   a.elHit.style.pointerEvents=(armedColor||!visible)?'none':'stroke';  
   
-  a.hAnchor.style.color=col;  
-  a.hTip.style.color=col;  
-  a.hAnchor.style.left=g.s.x+'px';  
-  a.hAnchor.style.top=g.s.y+'px';  
-  a.hTip.style.left=g.t.x+'px';  
-  a.hTip.style.top=g.t.y+'px';  
-  
   const show=(a===selected&&!armedColor&&visible);  
-  a.hAnchor.style.display=show?'block':'none';  
-  a.hTip.style.display=show?'block':'none';  
-  
-  a.handles.forEach((h,i)=>{  
-   const p=project(a.controls[i]);  
-   h.style.color=col;  
-   h.style.left=p.x+'px';  
-   h.style.top=p.y+'px';  
-   h.style.display=show?'block':'none';  
-  });  
+  if(show){  
+   a.hAnchor.style.color=col;  
+   a.hTip.style.color=col;  
+   a.hAnchor.style.left=g.s.x+'px';  
+   a.hAnchor.style.top=g.s.y+'px';  
+   a.hTip.style.left=g.t.x+'px';  
+   a.hTip.style.top=g.t.y+'px';  
+   a.hAnchor.style.display='block';  
+   a.hTip.style.display='block';  
+   a.handles.forEach((h,i)=>{  
+    const p=project(a.controls[i]);  
+    h.style.color=col;  
+    h.style.left=p.x+'px';  
+    h.style.top=p.y+'px';  
+    h.style.display='block';  
+   });  
+   a._hs=true;  
+  }else if(a._hs!==false){  
+   a.hAnchor.style.display='none';  
+   a.hTip.style.display='none';  
+   a.handles.forEach(h=>h.style.display='none');  
+   a._hs=false;  
+  }  
  });  
   
  /* Сплошные стрелки всегда снизу, прерывистые — поверх них */
- arrows.filter(a=>!a.dashed).forEach(a=>arrowSvg.insertBefore(a.g,tmpG));
- arrows.filter(a=>a.dashed).forEach(a=>arrowSvg.insertBefore(a.g,tmpG));
+ if(arrowOrderDirty){
+  arrowOrderDirty=false;
+  arrows.filter(a=>!a.dashed).forEach(a=>arrowSvg.insertBefore(a.g,tmpG));
+  arrows.filter(a=>a.dashed).forEach(a=>arrowSvg.insertBefore(a.g,tmpG));
+ }
   
  if(drawingArrow){  
   const g=geom(drawingArrow.start,drawingArrow.tip,[],3);  
@@ -830,6 +860,7 @@ function removeControlPoint(){
 function toggleArrowStyle(){  
  if(!selected)return;  
  selected.dashed=!selected.dashed;  
+ arrowOrderDirty=true;  
  document.getElementById('arrStyle').textContent=  
   selected.dashed?'СДЕЛАТЬ СПЛОШНОЙ':'СДЕЛАТЬ ПРЕРЫВИСТОЙ';  
  renderArrows();  
@@ -1132,13 +1163,13 @@ function deleteArrow(){
   
 /* ЗНАКИ: СВЕТОФОР, ГЛАВНАЯ ДОРОГА, ПЕРЕКРЁСТОК */
 const ICON_KEY='grodno_drive_icons_v1';
-const ICON_MIN=20,ICON_MAX=300,ICON_DEFAULT=44;
+const ICON_MIN=12,ICON_MAX=300,ICON_DEFAULT=26;
 const ICON_SVG={
  light:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="30" y="5" width="40" height="90" rx="10" fill="#222" stroke="#fff" stroke-width="3"/><circle cx="50" cy="27" r="10" fill="#e62222"/><circle cx="50" cy="50" r="10" fill="#f0c419"/><circle cx="50" cy="73" r="10" fill="#19c24a"/></svg>`,
- main:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="19" y="19" width="62" height="62" rx="7" transform="rotate(45 50 50)" fill="#fff" stroke="#000" stroke-width="2.4"/><rect x="23" y="23" width="54" height="54" rx="5" transform="rotate(45 50 50)" fill="none" stroke="#000" stroke-width="1.4"/><rect x="33" y="33" width="34" height="34" rx="5" transform="rotate(45 50 50)" fill="#FFCB00" stroke="#000" stroke-width="2.2"/></svg>`,
+ main:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><g><rect x="45" y="80" width="10" height="112" fill="#9aa0a6"/><rect x="45" y="80" width="3.5" height="112" fill="#cfd4d9"/><rect x="51.5" y="80" width="3.5" height="112" fill="#6b7177"/><rect x="41" y="188" width="18" height="6" rx="3" fill="#4b5056"/></g><rect x="19" y="19" width="62" height="62" rx="7" transform="rotate(45 50 50)" fill="#fff" stroke="#000" stroke-width="2.4"/><rect x="23" y="23" width="54" height="54" rx="5" transform="rotate(45 50 50)" fill="none" stroke="#000" stroke-width="1.4"/><rect x="33" y="33" width="34" height="34" rx="5" transform="rotate(45 50 50)" fill="#FFCB00" stroke="#000" stroke-width="2.2"/></svg>`,
  cross:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="50" r="46" fill="#37474F" stroke="#fff" stroke-width="5"/><path d="M50 12V88M12 50H88" stroke="#ECEFF1" stroke-width="26" fill="none"/><path d="M50 16V31M50 69V84M16 50H31M69 50H84" stroke="#78909C" stroke-width="3" stroke-dasharray="5 4" fill="none"/><circle cx="50" cy="50" r="17" fill="#1FA84F" stroke="#fff" stroke-width="3.5"/><path d="M41 50.5L47.5 57L60 43" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`,
- stop:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><polygon points="92.5,67.6 67.6,92.5 32.4,92.5 7.5,67.6 7.5,32.4 32.4,7.5 67.6,7.5 92.5,32.4" fill="#d00000" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><polygon points="88,66 66,88 34,88 12,66 12,34 34,12 66,12 88,34" fill="none" stroke="#fff" stroke-width="2.5"/><text x="50" y="59" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="bold" font-size="24" fill="#fff">СТОП</text></svg>`,
- yield:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><polygon points="12,20 88,20 50,86" fill="#fff" stroke="#d00000" stroke-width="12" stroke-linejoin="round"/><polygon points="6,14 94,14 50,94" fill="none" stroke="#000" stroke-width="1.2" stroke-linejoin="round" opacity=".5"/></svg>`
+ stop:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><g><rect x="45" y="80" width="10" height="112" fill="#9aa0a6"/><rect x="45" y="80" width="3.5" height="112" fill="#cfd4d9"/><rect x="51.5" y="80" width="3.5" height="112" fill="#6b7177"/><rect x="41" y="188" width="18" height="6" rx="3" fill="#4b5056"/></g><polygon points="92.5,67.6 67.6,92.5 32.4,92.5 7.5,67.6 7.5,32.4 32.4,7.5 67.6,7.5 92.5,32.4" fill="#d00000" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><polygon points="88,66 66,88 34,88 12,66 12,34 34,12 66,12 88,34" fill="none" stroke="#fff" stroke-width="2.5"/><text x="50" y="59" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="bold" font-size="24" fill="#fff">СТОП</text></svg>`,
+ yield:`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><g><rect x="45" y="80" width="10" height="112" fill="#9aa0a6"/><rect x="45" y="80" width="3.5" height="112" fill="#cfd4d9"/><rect x="51.5" y="80" width="3.5" height="112" fill="#6b7177"/><rect x="41" y="188" width="18" height="6" rx="3" fill="#4b5056"/></g><polygon points="12,20 88,20 50,86" fill="#fff" stroke="#d00000" stroke-width="12" stroke-linejoin="round"/><polygon points="6,14 94,14 50,94" fill="none" stroke="#000" stroke-width="1.2" stroke-linejoin="round" opacity=".5"/></svg>`
 };
 const ICON_NAMES={light:'Светофор',main:'Знак «Главная дорога»',cross:'Перекрёсток',stop:'Знак «Стоп»',yield:'Знак «Уступите дорогу»'};
 let icons=[],selectedIcon=null,armedIcon=null,iconEditing=null;
@@ -1165,14 +1196,13 @@ function renderIcons(){
   const p=project(i);
   i.el.style.left=p.x+'px';
   i.el.style.top=p.y+'px';
-  const dsz=i.size*zoomScale();
-  i.el.style.width=dsz+'px';
-  i.el.style.height=dsz+'px';
+  i.el.style.width=i.size+'px';
+  i.el.style.height=i.size+'px';
   i.el.style.transform='translate(-50%,-50%) rotate('+(i.ang-map.getBearing())+'deg)';
   i.el.classList.toggle('sel',i===selectedIcon);
  });
  if(selectedIcon){
-  const p=project(selectedIcon),h=selectedIcon.size*zoomScale()/2;
+  const p=project(selectedIcon),h=selectedIcon.size/2;
   const th=(selectedIcon.ang-map.getBearing())*Math.PI/180;
   iconHandle.style.left=(p.x+h*Math.cos(th)-h*Math.sin(th))+'px';
   iconHandle.style.top=(p.y+h*Math.sin(th)+h*Math.cos(th))+'px';
@@ -1254,11 +1284,15 @@ function loadIcons(){
  try{
   const data=JSON.parse(localStorage.getItem(ICON_KEY)||'[]');
   if(!Array.isArray(data))return;
+  /* однократно: все уже стоящие знаки приводим к новому малому размеру */
+  const MIG='grodno_icons_small_v1';
+  const migrate=!localStorage.getItem(MIG);
   data.forEach(d=>{
    if(!d||!ICON_SVG[d.type]||!Number.isFinite(Number(d.lng))||!Number.isFinite(Number(d.lat)))return;
    makeIcon(d.type,Number(d.lng),Number(d.lat),
-    Math.max(ICON_MIN,Math.min(ICON_MAX,Number(d.size)||ICON_DEFAULT)),d.ang);
+    migrate?ICON_DEFAULT:Math.max(ICON_MIN,Math.min(ICON_MAX,Number(d.size)||ICON_DEFAULT)),d.ang);
   });
+  if(migrate){try{localStorage.setItem(MIG,'1')}catch(e){}saveIcons();}
   renderIcons();
  }catch(e){console.log('Ошибка загрузки знаков',e)}
 }
