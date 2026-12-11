@@ -436,13 +436,13 @@ function loadArrows(){
     item.start,  
     item.tip,  
     item.controls||item.control||null,  
-    Number(item.width)||3,  
+    (item.dashed&&Number(item.width)===1.8)?3:(Number(item.width)||3),  
     false,  
     !!item.dashed  
    );  
   });  
   
-  if(repaired||data.some(item=>item&&item.dashed&&Number(item.width)!==1.8))saveArrows();  
+  if(repaired||data.some(item=>item&&item.dashed&&Number(item.width)===1.8))saveArrows();  
   if(arrows.length)setStatus('Карта загружена. Стрелок восстановлено: '+arrows.length);  
  }catch(e){  
   console.log('Ошибка загрузки стрелок',e);  
@@ -452,7 +452,7 @@ function loadArrows(){
 /* ПЛАВНАЯ ЛИНИЯ ЧЕРЕЗ ВСЕ ТОЧКИ */  
 /* МАСШТАБ СТРЕЛОК И ЗНАЧКОВ ОТ ЗУМА (при отдалении уменьшаются) */
 function zoomScale(){
- return Math.max(0.55,Math.min(1,Math.pow(2,(map.getZoom()-19)*0.25)));
+ return Math.max(0.55,Math.min(2.2,Math.pow(2,(map.getZoom()-19)*0.25)));
 }
 function geom(s0,t0,controls,width){  
  const pts=[  
@@ -562,7 +562,7 @@ function createArrow(color,start,tip,control,width,save,dashed){
   start:{lng:start.lng,lat:start.lat},  
   tip:{lng:tip.lng,lat:tip.lat},  
   controls:controls,  
-  width:dashed?1.8:(width||3),  
+  width:width||3,  
   dashed:!!dashed,  
   handles:[]  
  };  
