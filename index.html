@@ -534,8 +534,19 @@ function syncArrowHandles(a){
  }  
 }  
   
+/* АВТОЦВЕТ СТРЕЛКИ ПО НАПРАВЛЕНИЮ НА ЭКРАНЕ */
+function getDirectionArrowColor(start,tip,fallback){
+ const s=project(start),t=project(tip);
+ const dx=t.x-s.x,dy=t.y-s.y;
+ if(Math.hypot(dx,dy)<1)return fallback||'green';
+ /* Диагонали относятся к той оси, по которой стрелка смещается сильнее. */
+ if(Math.abs(dx)>=Math.abs(dy))return dx>0?'pink':'yellow';
+ return dy<0?'green':'blue';
+}
+
 /* СОЗДАНИЕ СТРЕЛКИ */  
-function createArrow(color,start,tip,control,width,save,dashed){  
+function createArrow(color,start,tip,control,width,save,dashed){
+ color=getDirectionArrowColor(start,tip,color);
  let controls;  
   
  if(Array.isArray(control)&&control.length){  
