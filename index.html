@@ -534,23 +534,8 @@ function syncArrowHandles(a){
  }  
 }  
   
-/* АВТОЦВЕТ ПО МЕСТУ НАЧАЛА СТРЕЛКИ НА ЭКРАНЕ */
-function getDirectionArrowColor(start,tip,fallback){
- const s=project(start);
- const rect=map.getContainer().getBoundingClientRect();
- const cx=rect.width/2, cy=rect.height/2;
- const dx=s.x-cx, dy=s.y-cy;
- if(Math.abs(dx)<1 && Math.abs(dy)<1)return fallback||'blue';
- /* Схема пользователя: верх — синий, низ — зелёный,
-    слева — розовый, справа — жёлтый.
-    Для диагональных точек выбирается ближайшая сторона по большей оси. */
- if(Math.abs(dx)>Math.abs(dy))return dx<0?'pink':'yellow';
- return dy<0?'blue':'green';
-}
-
 /* СОЗДАНИЕ СТРЕЛКИ */  
-function createArrow(color,start,tip,control,width,save,dashed){
- color=getDirectionArrowColor(start,tip,color);
+function createArrow(color,start,tip,control,width,save,dashed){  
  let controls;  
   
  if(Array.isArray(control)&&control.length){  
