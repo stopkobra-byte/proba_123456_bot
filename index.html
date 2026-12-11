@@ -496,7 +496,7 @@ function geom(s0,t0,controls,width){
   
  return {  
   s:pts[0],t,  
-  d,  
+  d,len:pts.reduce((m,p,i)=>i?m+Math.hypot(p.x-pts[i-1].x,p.y-pts[i-1].y):0,0),  
   head:t.x+','+t.y+' '+(bx+px)+','+(by+py)+' '+(bx-px)+','+(by-py)  
  };  
 }  
@@ -574,16 +574,12 @@ function createArrow(color,start,tip,control,width,save,dashed){
  a.elHit=sv('path',{'class':'arrow-hit'});  
  a.g.appendChild(a.elHalo);  
  a.g.appendChild(a.elLine);  
- /* БЕГУЩАЯ ВСПЫШКА ДЛЯ ПРЕРЫВИСТЫХ: яркое «окно» бежит от начала к концу */
- a.elMask=sv('mask',{id:'amask'+a.id,maskUnits:'userSpaceOnUse',x:-20000,y:-20000,width:40000,height:40000});
- a.elWin=sv('path',{fill:'none',stroke:'#fff','stroke-linecap':'butt'});
- a.elMask.appendChild(a.elWin);
- a.gGlow=sv('g',{mask:'url(#amask'+a.id+')'});
+ /* БЕГУЩАЯ ВСПЫШКА ДЛЯ ПРЕРЫВИСТЫХ (без масок — лёгкая) */
  a.elGlowHalo=sv('path',{fill:'none',stroke:'#fff','stroke-linecap':'round','stroke-linejoin':'round'});
  a.elGlowLine=sv('path',{fill:'none','stroke-linecap':'round','stroke-linejoin':'round'});
+ a.gGlow=sv('g',{});
  a.gGlow.appendChild(a.elGlowHalo);
  a.gGlow.appendChild(a.elGlowLine);
- a.g.appendChild(a.elMask);
  a.g.appendChild(a.gGlow);
  a.g.appendChild(a.elHead);  
  a.g.appendChild(a.elHit);  
@@ -693,18 +689,17 @@ function renderArrows(){
   a.gGlow.style.display=blinkOn?'':'none';
   a.elLine.setAttribute('opacity',a.dashed?'0.4':String(opacity));
   a.elHalo.setAttribute('opacity',a.dashed?'0.4':String(opacity));
-  a.blinkOn=blinkOn;a.blinkZs=zs;
+  a.blinkOn=blinkOn;a.blinkZs=zs;a.blinkLen=g.len;a.lastK=null;
   if(blinkOn){
-   a.elWin.setAttribute('d',g.d);
    a.elGlowHalo.setAttribute('d',g.d);
    a.elGlowHalo.setAttribute('stroke-width',String(wz+3*zs));
-   a.elGlowHalo.setAttribute('stroke-dasharray',dash);
    a.elGlowLine.setAttribute('d',g.d);
    a.elGlowLine.setAttribute('stroke',col);
    a.elGlowLine.setAttribute('stroke-width',String(wz));
-   a.elGlowLine.setAttribute('stroke-dasharray',dash);
-   a.elWin.setAttribute('stroke-width',String(wz*4+12));
-   a.winLen=null;
+   const d1=10*zs,g1=8*zs;
+   const pat=[d1,g1,d1,g1,d1,g1,d1,100000].join(' ');
+   a.elGlowHalo.setAttribute('stroke-dasharray',pat);
+   a.elGlowLine.setAttribute('stroke-dasharray',pat);
   }
   
   a.elHit.setAttribute('d',g.d);  
@@ -749,23 +744,26 @@ function renderArrows(){
  }  
 }  
   
-/* АНИМАЦИЯ: вспышка бежит по прерывистой стрелке от начала к концу */
+/* АНИМАЦИЯ: вспышка бежит по прерывистой стрелке островок за островком */
+let lastBlinkTs=0;
 (function blinkLoop(ts){
+ requestAnimationFrame(blinkLoop);
+ if(ts-lastBlinkTs<50)return; /* ~20 кадров/с, хватает и не нагружает */
+ lastBlinkTs=ts;
  const T=2200;
  arrows.forEach(a=>{
-  if(!a.blinkOn||!a.elWin)return;
-  try{
-   if(a.winLen==null)a.winLen=a.elWin.getTotalLength();
-   const len=a.winLen;
-   if(!len)return;
-   const win=Math.max(30,70*a.blinkZs);
-   const p=((ts+a.id*370)%T)/T;
-   const pos=-win+p*(len+win*2);
-   a.elWin.setAttribute('stroke-dasharray',win+' '+(len*2+win));
-   a.elWin.setAttribute('stroke-dashoffset',String(-pos));
-  }catch(e){}
+  if(!a.blinkOn||!a.blinkLen)return;
+  const per=18*a.blinkZs;
+  const n=Math.ceil(a.blinkLen/per);
+  const steps=n+5;
+  const p=((ts+a.id*370)%T)/T;
+  const k=Math.floor(p*steps)-4;
+  if(k===a.lastK)return;
+  a.lastK=k;
+  const off=String(-k*per);
+  a.elGlowHalo.setAttribute('stroke-dashoffset',off);
+  a.elGlowLine.setAttribute('stroke-dashoffset',off);
  });
- requestAnimationFrame(blinkLoop);
 })(0);
 
 /* ДОБАВЛЕНИЕ ДОПОЛНИТЕЛЬНОЙ ТОЧКИ */  
