@@ -9,6 +9,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Arial}
 #map{position:absolute;inset:0}  
 .maplibregl-canvas{touch-action:none}  
   
+ #panel{display:none!important}
 .panel{  
  position:absolute;z-index:1000;top:8px;left:8px;right:8px;  
  background:white;padding:10px;border-radius:12px;  
@@ -154,6 +155,7 @@ body.armed #arrowSvg{pointer-events:none}
  position:absolute;z-index:4;transform:translate(-50%,-50%);
  pointer-events:auto;touch-action:none;cursor:pointer
 }
+.map-icon::before{content:'';position:absolute;inset:-16px;border-radius:50%}
 .map-icon svg{width:100%;height:100%;display:block;pointer-events:none}
 .map-icon.sel{outline:2px dashed #fff;outline-offset:3px;border-radius:6px}
 body.armed .map-icon,body.armed-icon .map-icon{pointer-events:none}
@@ -1632,4 +1634,4 @@ map.on('load',function(){
   
 map.on('error',e=>console.log(e));  
 </script>  </body>  
-  </html>
+    </html>
