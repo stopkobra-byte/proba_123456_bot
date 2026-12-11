@@ -75,6 +75,13 @@ button.active{outline:3px solid #222}
 #arrowSvg{  
  position:absolute;left:0;top:0;width:100%;height:100%;  
  overflow:visible;pointer-events:none;touch-action:none  
+}
+@keyframes arrowBlink{
+ 0%,100%{opacity:1}
+ 50%{opacity:.18}
+}
+.arrow-blink{
+ animation:arrowBlink .8s ease-in-out infinite;
 }  
 .arrow-hit{  
  fill:none;stroke:transparent;stroke-width:30;stroke-linecap:round;  
@@ -642,7 +649,8 @@ function renderArrows(){
   const dash=a.dashed?'10 8':'none';  
   const visible=activeArrowFilter==='all'||a.color===activeArrowFilter;  
   const opacity=1;  
-  a.g.style.display=visible?'':'none';  
+  a.g.style.display=visible?'':'none';
+  a.g.classList.toggle('arrow-blink',activeArrowFilter!=='all'&&a.color===activeArrowFilter&&a.dashed);  
   
   a.elHalo.setAttribute('d',g.d);  
   a.elHalo.setAttribute('stroke','#fff');  
