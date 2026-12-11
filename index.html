@@ -412,6 +412,16 @@ function loadArrows(){
   const data=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');  
   if(!Array.isArray(data))return;  
   
+  /* ОДНОРАЗОВОЕ ВОССТАНОВЛЕНИЕ стрелок, изменённых прошлой правкой */  
+  let repaired=0;  
+  data.forEach(item=>{  
+   if(!item||!item.start||!item.tip||!Number.isFinite(Number(item.zref)))return;  
+   const f=Math.pow(2,Number(item.zref)-19);  
+   const fix=p=>({lng:item.start.lng+(p.lng-item.start.lng)*f,lat:item.start.lat+(p.lat-item.start.lat)*f});  
+   item.tip=fix(item.tip);  
+   if(Array.isArray(item.controls))item.controls=item.controls.map(fix);  
+   delete item.zref;repaired++;  
+  });  
   data.forEach(item=>{  
    if(!item||!item.start||!item.tip)return;  
    createArrow(  
@@ -425,6 +435,7 @@ function loadArrows(){
    );  
   });  
   
+  if(repaired)saveArrows();  
   if(arrows.length)setStatus('Карта загружена. Стрелок восстановлено: '+arrows.length);  
  }catch(e){  
   console.log('Ошибка загрузки стрелок',e);  
@@ -1539,4 +1550,4 @@ map.on('load',function(){
   
 map.on('error',e=>console.log(e));  
 </script>  </body>  
-    </html>
+  </html>
