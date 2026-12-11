@@ -112,7 +112,7 @@ body.armed #arrowSvg{pointer-events:none}
  opacity:.9;box-shadow:0 1px 3px #0008;flex:none;  
 }  
 .filter-color.active{  
- opacity:1;outline:3px solid white;transform:scale(1.08)  
+ opacity:1;outline:3px solid white  
 }  
 .filter-color.all{  
  background:#333;color:white;font-size:10px;font-weight:bold  
@@ -137,8 +137,7 @@ body.armed #arrowSvg{pointer-events:none}
 .quick-icon.active{outline:3px solid #ffd400;transform:scale(1.08)}
 .map-icon{
  position:absolute;z-index:4;transform:translate(-50%,-50%);
- pointer-events:auto;touch-action:none;cursor:pointer;
- filter:drop-shadow(0 1px 3px rgba(0,0,0,.75))
+ pointer-events:auto;touch-action:none;cursor:pointer
 }
 .map-icon svg{width:100%;height:100%;display:block;pointer-events:none}
 .map-icon.sel{outline:2px dashed #fff;outline-offset:3px;border-radius:6px}
@@ -185,13 +184,7 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
  <button class="filter-color" data-color="pink" style="background:#ed55a6"></button>  
 </div>  <div class="panel" id="panel">  
  <div class="title">GRODNO DRIVE</div>  
- <div id="status">Загрузка карты...</div>   <div class="row">  
-  <select id="src">  
-   <option value="google">Снимки: Google</option>  
-   <option value="bing">Снимки: Bing</option>  
-   <option value="esri">Снимки: Esri</option>  
-  </select>  
- </div>   <div class="sub">Территория</div>  
+ <div id="status">Загрузка карты...</div>     <div class="sub">Территория</div>  
  <div class="row">  
   <button id="draw">НАЧАТЬ РИСОВАТЬ</button>  
   <button id="undo" disabled>ОТМЕНИТЬ</button>  
@@ -243,23 +236,6 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
 const statusBox=document.getElementById('status');  
 function setStatus(t){statusBox.textContent=t}  
   
-/* BING */  
-maplibregl.addProtocol('bing',async function(params,abort){  
- const parts=params.url.replace('bing://','').split('/').map(Number);  
- const z=parts[0],x=parts[1],y=parts[2];  
- let q='';  
- for(let i=z;i>0;i--){  
-  let d=0;const mask=1<<(i-1);  
-  if(x&mask)d+=1;  
-  if(y&mask)d+=2;  
-  q+=d;  
- }  
- const url='https://ecn.t'+((x+y)%4)+'.tiles.virtualearth.net/tiles/a'+q+'.jpeg?g=1';  
- const r=await fetch(url,{signal:abort.signal});  
- if(!r.ok)throw new Error('Bing '+r.status);  
- return {data:await r.arrayBuffer()};  
-});  
-  
 /* КАРТА */  
 const map=new maplibregl.Map({  
  container:'map',  
@@ -274,21 +250,10 @@ const map=new maplibregl.Map({
      'https://mt2.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',  
      'https://mt3.google.com/vt/lyrs=s&x={x}&y={y}&z={z}'  
     ],tileSize:256,maxzoom:20,attribution:'© Google'  
-   },  
-   bing:{  
-    type:'raster',tiles:['bing://{z}/{x}/{y}'],  
-    tileSize:256,maxzoom:20,attribution:'© Microsoft Bing'  
-   },  
-   esri:{  
-    type:'raster',  
-    tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],  
-    tileSize:256,maxzoom:17,attribution:'© Esri'  
    }  
   },  
   layers:[  
-   {id:'google',type:'raster',source:'google',paint:{'raster-fade-duration':0}},  
-   {id:'bing',type:'raster',source:'bing',layout:{visibility:'none'},paint:{'raster-fade-duration':0}},  
-   {id:'esri',type:'raster',source:'esri',layout:{visibility:'none'},paint:{'raster-fade-duration':0}}  
+   {id:'google',type:'raster',source:'google',paint:{'raster-fade-duration':0}}  
   ]  
  },  
  center:[23.856,53.674],  
@@ -665,7 +630,8 @@ function renderArrows(){
   const col=colorOf(a.color);  
   const dash=a.dashed?'10 8':'none';  
   const visible=activeArrowFilter==='all'||a.color===activeArrowFilter;  
-  const opacity=visible?1:0.08;  
+  const opacity=1;  
+  a.g.style.display=visible?'':'none';  
   
   a.elHalo.setAttribute('d',g.d);  
   a.elHalo.setAttribute('stroke','#fff');  
@@ -1359,12 +1325,6 @@ bind('arrSmaller',()=>scaleArrow(1/1.2));
 bind('thickMore',()=>changeThickness(1));  
 bind('thickLess',()=>changeThickness(-1));  
   
-document.getElementById('src').addEventListener('change',function(){  
- const v=this.value;  
- ['google','bing','esri'].forEach(id=>{  
-  map.setLayoutProperty(id,'visibility',id===v?'visible':'none');  
- });  
-});  
   
 /* ТЕРРИТОРИЯ */  
 bind('draw',function(){  
@@ -1526,10 +1486,11 @@ document.querySelectorAll('.filter-color').forEach(button=>{
    renderArrows();  
   }  
   
+  requestAnimationFrame(function(){try{map.triggerRepaint()}catch(err){}});  
   setStatus(  
    activeArrowFilter==='all'  
     ?'Показаны все стрелки.'  
-    :'Выделены стрелки: '+colorNames[activeArrowFilter]+'. Остальные прозрачные.'  
+    :'Выделены стрелки: '+colorNames[activeArrowFilter]+'. Остальные скрыты.'  
   );  
  });  
 });  
