@@ -452,7 +452,7 @@ function loadArrows(){
 /* ПЛАВНАЯ ЛИНИЯ ЧЕРЕЗ ВСЕ ТОЧКИ */  
 /* МАСШТАБ СТРЕЛОК И ЗНАЧКОВ ОТ ЗУМА (при отдалении уменьшаются) */
 function zoomScale(){
- return Math.max(0.35,Math.min(1,Math.pow(2,(map.getZoom()-19)*0.4)));
+ return Math.max(0.55,Math.min(1,Math.pow(2,(map.getZoom()-19)*0.25)));
 }
 function geom(s0,t0,controls,width){  
  const pts=[  
