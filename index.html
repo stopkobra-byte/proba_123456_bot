@@ -78,7 +78,7 @@ button.active{outline:3px solid #222}
 }
 @keyframes arrowBlink{
  0%,100%{opacity:1}
- 50%{opacity:.18}
+ 50%{opacity:.55}
 }
 .arrow-blink{
  animation:arrowBlink 1.5s ease-in-out infinite;
@@ -442,7 +442,7 @@ function loadArrows(){
    );  
   });  
   
-  if(repaired||data.some(item=>item&&item.dashed&&Number(item.width)!==1))saveArrows();  
+  if(repaired||data.some(item=>item&&item.dashed&&Number(item.width)!==1.5))saveArrows();  
   if(arrows.length)setStatus('Карта загружена. Стрелок восстановлено: '+arrows.length);  
  }catch(e){  
   console.log('Ошибка загрузки стрелок',e);  
@@ -557,7 +557,7 @@ function createArrow(color,start,tip,control,width,save,dashed){
   start:{lng:start.lng,lat:start.lat},  
   tip:{lng:tip.lng,lat:tip.lat},  
   controls:controls,  
-  width:dashed?1:(width||3),  
+  width:dashed?1.5:(width||3),  
   dashed:!!dashed,  
   handles:[]  
  };  
