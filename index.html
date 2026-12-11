@@ -534,14 +534,15 @@ function syncArrowHandles(a){
  }  
 }  
   
-/* АВТОЦВЕТ СТРЕЛКИ ПО НАПРАВЛЕНИЮ НА ЭКРАНЕ */
+/* АВТОЦВЕТ ПО ПОЛОЖЕНИЮ ТОЧКИ НАЧАЛА СТРЕЛКИ */
 function getDirectionArrowColor(start,tip,fallback){
- const s=project(start),t=project(tip);
- const dx=t.x-s.x,dy=t.y-s.y;
- if(Math.hypot(dx,dy)<1)return fallback||'green';
- /* Диагонали относятся к той оси, по которой стрелка смещается сильнее. */
- if(Math.abs(dx)>=Math.abs(dy))return dx>0?'pink':'yellow';
- return dy<0?'green':'blue';
+ const p=project(start);
+ const canvas=map.getCanvas();
+ const dx=p.x-canvas.clientWidth/2;
+ const dy=p.y-canvas.clientHeight/2;
+ /* Верх — синий, низ — зелёный, слева — розовый, справа — жёлтый. */
+ if(Math.abs(dx)>=Math.abs(dy))return dx<0?'pink':'yellow';
+ return dy<0?'blue':'green';
 }
 
 /* СОЗДАНИЕ СТРЕЛКИ */  
@@ -1569,4 +1570,4 @@ map.on('load',function(){
   
 map.on('error',e=>console.log(e));  
 </script>  </body>  
-  </html>
+                                                                                    </html>
