@@ -458,6 +458,10 @@ function loadArrows(){
 }  
   
 /* ПЛАВНАЯ ЛИНИЯ ЧЕРЕЗ ВСЕ ТОЧКИ */  
+/* МАСШТАБ СТРЕЛОК И ЗНАЧКОВ ОТ ЗУМА: на зуме 18 и ближе — как есть, при отдалении уменьшаются вместе с картой */
+function zoomScale(){
+ return Math.max(0.2,Math.min(1,Math.pow(2,map.getZoom()-18)));
+}
 function geom(s0,t0,controls,width){  
  const pts=[  
   project(s0),  
@@ -491,9 +495,10 @@ function geom(s0,t0,controls,width){
  let len=Math.hypot(dx,dy)||1;  
  dx/=len;dy/=len;  
   
- let head=Math.max(11,width*3.5);  
- head=Math.min(head,Math.max(6,Math.hypot(t.x-pts[0].x,t.y-pts[0].y)*0.6));  
- const half=Math.max(4,head*0.4);  
+ const zs=zoomScale();
+ let head=Math.max(11*zs,width*3.5);  
+ head=Math.min(head,Math.max(6*zs,Math.hypot(t.x-pts[0].x,t.y-pts[0].y)*0.6));  
+ const half=Math.max(4*zs,head*0.4);  
  const bx=t.x-dx*head,by=t.y-dy*head;  
  const px=-dy*half,py=dx*half;  
   
@@ -652,9 +657,10 @@ function renderArrows(){
  arrows.forEach(a=>{  
   syncArrowHandles(a);  
   
-  const g=geom(a.start,a.tip,a.controls,a.width);  
+  const zs=zoomScale(),wz=a.width*zs;
+  const g=geom(a.start,a.tip,a.controls,wz);  
   const col=colorOf(a.color);  
-  const dash=a.dashed?'10 8':'none';  
+  const dash=a.dashed?(10*zs)+' '+(8*zs):'none';  
   const visible=activeArrowFilter==='all'||a.color===activeArrowFilter;  
   const opacity=1;  
   a.g.style.display=visible?'':'none';
@@ -663,13 +669,13 @@ function renderArrows(){
   a.elHalo.setAttribute('d',g.d);  
   a.elHalo.setAttribute('stroke','#fff');  
   a.elHalo.setAttribute('stroke-opacity',a===selected?'0.95':'0.6');  
-  a.elHalo.setAttribute('stroke-width',String(a.width+(a===selected?5:2)));  
+  a.elHalo.setAttribute('stroke-width',String(wz+(a===selected?5:2)*zs));  
   a.elHalo.setAttribute('stroke-dasharray',dash);  
   a.elHalo.setAttribute('opacity',String(opacity));  
   
   a.elLine.setAttribute('d',g.d);  
   a.elLine.setAttribute('stroke',col);  
-  a.elLine.setAttribute('stroke-width',String(a.width));  
+  a.elLine.setAttribute('stroke-width',String(wz));  
   a.elLine.setAttribute('stroke-dasharray',dash);  
   a.elLine.setAttribute('opacity',String(opacity));  
   
@@ -1159,13 +1165,14 @@ function renderIcons(){
   const p=project(i);
   i.el.style.left=p.x+'px';
   i.el.style.top=p.y+'px';
-  i.el.style.width=i.size+'px';
-  i.el.style.height=i.size+'px';
+  const dsz=i.size*zoomScale();
+  i.el.style.width=dsz+'px';
+  i.el.style.height=dsz+'px';
   i.el.style.transform='translate(-50%,-50%) rotate('+(i.ang-map.getBearing())+'deg)';
   i.el.classList.toggle('sel',i===selectedIcon);
  });
  if(selectedIcon){
-  const p=project(selectedIcon),h=selectedIcon.size/2;
+  const p=project(selectedIcon),h=selectedIcon.size*zoomScale()/2;
   const th=(selectedIcon.ang-map.getBearing())*Math.PI/180;
   iconHandle.style.left=(p.x+h*Math.cos(th)-h*Math.sin(th))+'px';
   iconHandle.style.top=(p.y+h*Math.sin(th)+h*Math.cos(th))+'px';
