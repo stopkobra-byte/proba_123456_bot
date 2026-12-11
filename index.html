@@ -399,7 +399,7 @@ function saveArrows(){
  try{  
   const data=arrows.map(a=>({  
    id:a.id,color:a.color,start:a.start,tip:a.tip,  
-   controls:a.controls,width:a.width,dashed:a.dashed,zref:a.zref  
+   controls:a.controls,width:a.width,dashed:a.dashed  
   }));  
   localStorage.setItem(STORAGE_KEY,JSON.stringify(data));  
  }catch(e){  
@@ -421,8 +421,7 @@ function loadArrows(){
     item.controls||item.control||null,  
     Number(item.width)||3,  
     false,  
-    !!item.dashed,  
-    Number.isFinite(Number(item.zref))?Number(item.zref):LEGACY_ZREF  
+    !!item.dashed  
    );  
   });  
   
@@ -432,37 +431,12 @@ function loadArrows(){
  }  
 }  
   
-/* РАЗМЕР СТРЕЛКИ НЕ МЕНЯЕТСЯ ПРИ ЗУМЕ.
-   Начало стрелки привязано к карте, а вся её форма
-   держит тот размер, который был на экране при zref. */
-const LEGACY_ZREF=19;
-function dispProj(a){
- const an=project(a.start);
- const k=Math.pow(2,a.zref-map.getZoom());
- return p=>{
-  const q=project(p);
-  return {x:an.x+(q.x-an.x)*k,y:an.y+(q.y-an.y)*k};
- };
-}
-/* Фиксируем текущий вид стрелки: после этого можно спокойно править */
-function rebaseArrow(a){
- const z=map.getZoom();
- if(Math.abs(a.zref-z)<1e-9)return;
- const pr=dispProj(a);
- const tq=pr(a.tip);
- const cq=a.controls.map(p=>pr(p));
- a.tip=unproject(tq.x,tq.y);
- a.controls=cq.map(q=>unproject(q.x,q.y));
- a.zref=z;
-}
-
 /* ПЛАВНАЯ ЛИНИЯ ЧЕРЕЗ ВСЕ ТОЧКИ */  
-function geom(s0,t0,controls,width,pr){
- pr=pr||project;  
+function geom(s0,t0,controls,width){  
  const pts=[  
-  pr(s0),  
-  ...controls.map(p=>pr(p)),  
-  pr(t0)  
+  project(s0),  
+  ...controls.map(project),  
+  project(t0)  
  ];  
   
  let d='M '+pts[0].x+' '+pts[0].y;  
@@ -543,7 +517,7 @@ function syncArrowHandles(a){
 }  
   
 /* СОЗДАНИЕ СТРЕЛКИ */  
-function createArrow(color,start,tip,control,width,save,dashed,zref){  
+function createArrow(color,start,tip,control,width,save,dashed){  
  let controls;  
   
  if(Array.isArray(control)&&control.length){  
@@ -567,7 +541,6 @@ function createArrow(color,start,tip,control,width,save,dashed,zref){
   controls:controls,  
   width:width||3,  
   dashed:!!dashed,  
-  zref:Number.isFinite(zref)?zref:map.getZoom(),  
   handles:[]  
  };  
   
@@ -653,8 +626,7 @@ function renderArrows(){
  arrows.forEach(a=>{  
   syncArrowHandles(a);  
   
-  const pr=dispProj(a);  
-  const g=geom(a.start,a.tip,a.controls,a.width,pr);  
+  const g=geom(a.start,a.tip,a.controls,a.width);  
   const col=colorOf(a.color);  
   const dash=a.dashed?'10 8':'none';  
   const visible=activeArrowFilter==='all'||a.color===activeArrowFilter;  
@@ -695,7 +667,7 @@ function renderArrows(){
   a.hTip.style.display=show?'block':'none';  
   
   a.handles.forEach((h,i)=>{  
-   const p=pr(a.controls[i]);  
+   const p=project(a.controls[i]);  
    h.style.color=col;  
    h.style.left=p.x+'px';  
    h.style.top=p.y+'px';  
@@ -730,7 +702,6 @@ function addControlPoint(){
  }  
   
  const a=selected;  
- rebaseArrow(a);  
  const screenPoints=[  
   project(a.start),  
   ...a.controls.map(project),  
@@ -944,7 +915,6 @@ function beginEdit(e,a,type,captureEl,index){
  e.preventDefault();  
  e.stopPropagation();  
  if(selected!==a)selectArrow(a);  
- rebaseArrow(a);  
   
  const s=project(a.start);  
  const t=project(a.tip);  
@@ -1041,7 +1011,6 @@ window.addEventListener('pointercancel',function(e){
 /* ДЛИНА СТРЕЛКИ */  
 function scaleArrow(factor){  
  if(!selected)return;  
- rebaseArrow(selected);  
   
  const s=project(selected.start);  
  const t=project(selected.tip);  
@@ -1070,7 +1039,6 @@ function changeThickness(amount){
   
 function straighten(){  
  if(!selected)return;  
- rebaseArrow(selected);  
   
  const s=project(selected.start);  
  const t=project(selected.tip);  
