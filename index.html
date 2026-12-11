@@ -534,14 +534,17 @@ function syncArrowHandles(a){
  }  
 }  
   
-/* АВТОЦВЕТ ПО ПОЛОЖЕНИЮ ТОЧКИ НАЧАЛА СТРЕЛКИ */
+/* АВТОЦВЕТ ПО МЕСТУ НАЧАЛА СТРЕЛКИ НА ЭКРАНЕ */
 function getDirectionArrowColor(start,tip,fallback){
- const p=project(start);
- const canvas=map.getCanvas();
- const dx=p.x-canvas.clientWidth/2;
- const dy=p.y-canvas.clientHeight/2;
- /* Верх — синий, низ — зелёный, слева — розовый, справа — жёлтый. */
- if(Math.abs(dx)>=Math.abs(dy))return dx<0?'pink':'yellow';
+ const s=project(start);
+ const rect=map.getContainer().getBoundingClientRect();
+ const cx=rect.width/2, cy=rect.height/2;
+ const dx=s.x-cx, dy=s.y-cy;
+ if(Math.abs(dx)<1 && Math.abs(dy)<1)return fallback||'blue';
+ /* Схема пользователя: верх — синий, низ — зелёный,
+    слева — розовый, справа — жёлтый.
+    Для диагональных точек выбирается ближайшая сторона по большей оси. */
+ if(Math.abs(dx)>Math.abs(dy))return dx<0?'pink':'yellow';
  return dy<0?'blue':'green';
 }
 
@@ -1570,4 +1573,4 @@ map.on('load',function(){
   
 map.on('error',e=>console.log(e));  
 </script>  </body>  
-                                                                                    </html>
+  </html>
