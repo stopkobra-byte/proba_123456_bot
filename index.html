@@ -46,6 +46,15 @@ button.active{outline:3px solid #222}
 .color-tools button{flex:1;min-width:28%;min-height:40px}  
 .color-tools button:disabled{opacity:.3}  
   
+.qrow{display:flex;gap:5px}
+.quick-recolor{
+ width:36px;height:36px;min-width:36px;min-height:36px;
+ padding:0;border:2px solid white;border-radius:7px;
+ color:#fff;font-size:22px;font-weight:bold;line-height:1;
+ text-shadow:0 0 3px #000,0 0 3px #000;
+}
+.quick-recolor:disabled{opacity:.35}
+.quick-recolor.active{outline:3px solid white}
 #quickArrows{  
  position:absolute;z-index:80;left:9px;top:calc(50% + 75px);  
  transform:translateY(-50%);  
@@ -168,11 +177,11 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
 </style>  </head>  <body>  
 <div id="map"></div>  
 <div id="arrowLayer"><svg id="arrowSvg"></svg></div>  <div id="quickArrows">  
- <button class="quick-color" data-draw-color="green" style="background:#19c24a" title="Зелёная стрелка"></button>  
- <button class="quick-color" data-draw-color="red" style="background:#e62222" title="Красная стрелка"></button>  
- <button class="quick-color" data-draw-color="yellow" style="background:#f0c419" title="Жёлтая стрелка"></button>  
- <button class="quick-color" data-draw-color="blue" style="background:#1769d2" title="Синяя стрелка"></button>  
- <button class="quick-color" data-draw-color="pink" style="background:#ed55a6" title="Розовая стрелка"></button>  
+ <div class="qrow"><button class="quick-color" data-draw-color="green" style="background:#19c24a" title="Зелёная стрелка"></button><button class="quick-recolor" data-recolor="green" disabled style="background:#19c24a" title="Перекрасить выбранную стрелку: зелёная">✓</button></div>  
+ <div class="qrow"><button class="quick-color" data-draw-color="red" style="background:#e62222" title="Красная стрелка"></button><button class="quick-recolor" data-recolor="red" disabled style="background:#e62222" title="Перекрасить выбранную стрелку: красная">✓</button></div>  
+ <div class="qrow"><button class="quick-color" data-draw-color="yellow" style="background:#f0c419" title="Жёлтая стрелка"></button><button class="quick-recolor" data-recolor="yellow" disabled style="background:#f0c419" title="Перекрасить выбранную стрелку: жёлтая">✓</button></div>  
+ <div class="qrow"><button class="quick-color" data-draw-color="blue" style="background:#1769d2" title="Синяя стрелка"></button><button class="quick-recolor" data-recolor="blue" disabled style="background:#1769d2" title="Перекрасить выбранную стрелку: синяя">✓</button></div>  
+ <div class="qrow"><button class="quick-color" data-draw-color="pink" style="background:#ed55a6" title="Розовая стрелка"></button><button class="quick-recolor" data-recolor="pink" disabled style="background:#ed55a6" title="Перекрасить выбранную стрелку: розовая">✓</button></div>  
  <button class="quick-icon" data-icon="light" title="Светофор"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="30" y="5" width="40" height="90" rx="10" fill="#222" stroke="#fff" stroke-width="3"/><circle cx="50" cy="27" r="10" fill="#e62222"/><circle cx="50" cy="50" r="10" fill="#f0c419"/><circle cx="50" cy="73" r="10" fill="#19c24a"/></svg></button>  
  <button class="quick-icon" data-icon="main" title="Знак: Главная дорога"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="19" y="19" width="62" height="62" rx="7" transform="rotate(45 50 50)" fill="#fff" stroke="#000" stroke-width="2.4"/><rect x="23" y="23" width="54" height="54" rx="5" transform="rotate(45 50 50)" fill="none" stroke="#000" stroke-width="1.4"/><rect x="33" y="33" width="34" height="34" rx="5" transform="rotate(45 50 50)" fill="#FFCB00" stroke="#000" stroke-width="2.2"/></svg></button>  
 <button class="quick-icon" data-icon="stop" title="Знак: СТОП"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><polygon points="92.5,67.6 67.6,92.5 32.4,92.5 7.5,67.6 7.5,32.4 32.4,7.5 67.6,7.5 92.5,32.4" fill="#d00000" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><polygon points="88,66 66,88 34,88 12,66 12,34 34,12 66,12 88,34" fill="none" stroke="#fff" stroke-width="2.5"/><text x="50" y="59" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="bold" font-size="24" fill="#fff">СТОП</text></svg></button>  
@@ -191,7 +200,7 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
  <button class="filter-color" data-color="pink" style="background:#ed55a6"></button>  
 </div>  <div class="panel" id="panel">  
  <div class="title">GRODNO DRIVE</div>  
- <div id="status">Загрузка карты...</div>     <div class="sub">Территория</div>  
+ <div id="status">Загрузка карты...</div>     <div style="display:none"><div class="sub">Территория</div>  
  <div class="row">  
   <button id="draw">НАЧАТЬ РИСОВАТЬ</button>  
   <button id="undo" disabled>ОТМЕНИТЬ</button>  
@@ -216,18 +225,18 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
   <button id="colorPink" class="pink" disabled>РОЗОВЫЙ</button>  
  </div>   <div class="row" style="margin-top:7px">  
   <button id="arrDel" class="gray" disabled>УДАЛИТЬ</button>  
- </div>   <div class="row" id="arrCtl" style="display:none">  
+ </div>   </div><div class="row" id="arrCtl" style="display:none">  
   <button id="arrStyle" class="gray">СДЕЛАТЬ ПРЕРЫВИСТОЙ</button>  
   <button id="arrStraight" class="gray">ВЫПРЯМИТЬ</button>  
   <button id="arrBigger" class="gray">ДЛИННЕЕ</button>  
   <button id="arrSmaller" class="gray">КОРОЧЕ</button>  
   <button id="thickMore" class="gray">ТОЛЩЕ</button>  
   <button id="thickLess" class="gray">ТОНЬШЕ</button>  
- </div>   <div class="sep"></div>  
+ </div>   <div style="display:none"><div class="sep"></div>  
  <div class="row">  
   <button id="copy">КОПИРОВАТЬ GEOJSON</button>  
  </div>  
- <div class="row keep">  
+ </div><div class="row keep">  
   <button id="toggle">СВЕРНУТЬ ПАНЕЛЬ</button>  
  </div>   <div class="help">  
   Для создания стрелки нажми цветной квадратик слева и протяни палец по карте от начала к концу. Нажми ✕, чтобы выключить рисование.<br><br>  
@@ -575,11 +584,12 @@ function createArrow(color,start,tip,control,width,save,dashed){
  a.g.appendChild(a.elHalo);  
  a.g.appendChild(a.elLine);  
  /* БЕГУЩАЯ ВСПЫШКА ДЛЯ ПРЕРЫВИСТЫХ (без масок — лёгкая) */
- a.elGlowHalo=sv('path',{fill:'none',stroke:'#fff','stroke-linecap':'round','stroke-linejoin':'round'});
- a.elGlowLine=sv('path',{fill:'none','stroke-linecap':'round','stroke-linejoin':'round'});
  a.gGlow=sv('g',{});
- a.gGlow.appendChild(a.elGlowHalo);
- a.gGlow.appendChild(a.elGlowLine);
+ a.glow=[];
+ for(let m=0;m<6;m++){
+  const gp=sv('path',{fill:'none','stroke-linecap':'round','stroke-linejoin':'round','stroke-opacity':'0'});
+  a.glow.push(gp);a.gGlow.appendChild(gp);
+ }
  a.g.appendChild(a.gGlow);
  a.g.appendChild(a.elHead);  
  a.g.appendChild(a.elHit);  
@@ -684,22 +694,19 @@ function renderArrows(){
   a.elHead.setAttribute('stroke-width','1');  
   a.elHead.setAttribute('opacity',String(opacity));  
 
-  /* прерывистые: основа притушена, поверх бежит яркая вспышка */
+  /* прерывистые: полностью непрозрачные, поверх плавно пробегает вспышка того же цвета */
   const blinkOn=a.dashed&&visible;
   a.gGlow.style.display=blinkOn?'':'none';
-  a.elLine.setAttribute('opacity',a.dashed?'0.4':String(opacity));
-  a.elHalo.setAttribute('opacity',a.dashed?'0.4':String(opacity));
   a.blinkOn=blinkOn;a.blinkZs=zs;a.blinkLen=g.len;a.lastK=null;
   if(blinkOn){
-   a.elGlowHalo.setAttribute('d',g.d);
-   a.elGlowHalo.setAttribute('stroke-width',String(wz+3*zs));
-   a.elGlowLine.setAttribute('d',g.d);
-   a.elGlowLine.setAttribute('stroke',col);
-   a.elGlowLine.setAttribute('stroke-width',String(wz));
    const d1=10*zs,g1=8*zs;
-   const pat=[d1,g1,d1,g1,d1,g1,d1,100000].join(' ');
-   a.elGlowHalo.setAttribute('stroke-dasharray',pat);
-   a.elGlowLine.setAttribute('stroke-dasharray',pat);
+   const pat=d1+' 100000';
+   a.glow.forEach(gp=>{
+    gp.setAttribute('d',g.d);
+    gp.setAttribute('stroke',col);
+    gp.setAttribute('stroke-width',String(wz*1.8));
+    gp.setAttribute('stroke-dasharray',pat);
+   });
   }
   
   a.elHit.setAttribute('d',g.d);  
@@ -744,25 +751,47 @@ function renderArrows(){
  }  
 }  
   
-/* АНИМАЦИЯ: вспышка бежит по прерывистой стрелке островок за островком */
+function syncQuickRecolor(){
+ document.querySelectorAll('[data-recolor]').forEach(b=>{
+  const src=document.getElementById('color'+b.dataset.recolor.charAt(0).toUpperCase()+b.dataset.recolor.slice(1));
+  if(!src)return;
+  if(b.disabled!==src.disabled)b.disabled=src.disabled;
+  const act=src.classList.contains('active');
+  if(b.classList.contains('active')!==act)b.classList.toggle('active',act);
+ });
+}
+document.querySelectorAll('[data-recolor]').forEach(b=>{
+ b.addEventListener('click',function(e){
+  e.preventDefault();e.stopPropagation();
+  if(this.disabled)return;
+  changeSelectedColor(this.dataset.recolor);
+  syncQuickRecolor();
+ });
+});
+
+/* АНИМАЦИЯ: плавная волна яркости по островкам прерывистой стрелки (цвет не меняется) */
 let lastBlinkTs=0;
 (function blinkLoop(ts){
  requestAnimationFrame(blinkLoop);
- if(ts-lastBlinkTs<50)return; /* ~20 кадров/с, хватает и не нагружает */
+ if(ts-lastBlinkTs<33)return; /* ~30 кадров/с */
  lastBlinkTs=ts;
- const T=2200;
+ syncQuickRecolor();
+ const T=2600,R=2.5;
  arrows.forEach(a=>{
   if(!a.blinkOn||!a.blinkLen)return;
   const per=18*a.blinkZs;
   const n=Math.ceil(a.blinkLen/per);
-  const steps=n+5;
   const p=((ts+a.id*370)%T)/T;
-  const k=Math.floor(p*steps)-4;
-  if(k===a.lastK)return;
+  const x=p*(n+6)-3;
+  const k=Math.floor(x);
+  const newK=(k!==a.lastK);
   a.lastK=k;
-  const off=String(-k*per);
-  a.elGlowHalo.setAttribute('stroke-dashoffset',off);
-  a.elGlowLine.setAttribute('stroke-dashoffset',off);
+  for(let m=0;m<6;m++){
+   const gp=a.glow[m],j=k-2+m;
+   if(newK)gp.setAttribute('stroke-dashoffset',String(-j*per));
+   const v=Math.max(0,1-Math.abs(j-x)/R);
+   gp.setAttribute('stroke-opacity',(v*0.85).toFixed(2));
+  }
  });
 })(0);
 
@@ -934,6 +963,7 @@ document.getElementById('quickCancel').addEventListener('click',function(e){
  e.preventDefault();e.stopPropagation();
  if(armedIcon){setArmedIcon(null);return}
  if(selectedIcon&&!armedColor){deleteIcon();return}  
+ if(selected&&!armedColor&&!drawingArrow){deleteArrow();return}  
  if(drawingArrow)cancelDrawingArrow();  
  setArmed(null);  
 });  
