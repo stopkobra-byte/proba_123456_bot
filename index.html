@@ -1672,7 +1672,7 @@ function showExport(){
  try{i=JSON.parse(localStorage.getItem(ICON_KEY)||'[]')}catch(e){}
  const txt=JSON.stringify({arrows:a,icons:i});
  const o=gateBox('<div class="gtitle">Перенос стрелок</div><div class="gtext"></div><textarea id="gArea" readonly></textarea><button id="gCopy">Скопировать всё</button>');
- o.querySelector('.gtext').textContent='Стрелок: '+a.length+', знаков: '+i.length+'. Нажмите «Скопировать всё», затем вставьте текст в приложении через Telegram.';
+ o.querySelector('.gtext').textContent='Стрелок: '+a.length+', знаков: '+i.length+'. Нажмите «Скопировать всё». Если не сработало: нажмите в поле, выделите всё и скопируйте. Затем вставьте текст в Telegram.';
  const ta=o.querySelector('#gArea');ta.value=txt;
  const btn=o.querySelector('#gCopy');
  btn.onclick=async function(){
@@ -1705,7 +1705,7 @@ function showImport(){
 
 const stateReady=(async function(){
  if(!INIT){
-  if(location.hash==='#export')showExport();
+  if(location.hash==='#export'||/^(file|content):$/.test(location.protocol))showExport();
   else showGate('Откройте приложение через Telegram: @maloseltsy_bot');
   return;
  }
@@ -1769,4 +1769,4 @@ map.on('load',async function(){
   
 map.on('error',e=>console.log(e));  
 </script>  </body>  
-   </html>
+  </html>
