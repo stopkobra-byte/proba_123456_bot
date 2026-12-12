@@ -2,7 +2,7 @@
 <head>  
 <meta charset="UTF-8">  
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">  
-<title>GRODNO DRIVE</title>  
+<title>Малосельци</title>  
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">  <style>  
 *{box-sizing:border-box}  
 html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Arial}  
@@ -10,6 +10,14 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Arial}
 .maplibregl-canvas{touch-action:none}  
   
  #panel{display:none!important}
+body.readonly #quickArrows,body.readonly #arrCtl{display:none!important}
+#gate{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;background:rgba(10,10,10,.96);color:#fff;font-family:system-ui,sans-serif;padding:20px;box-sizing:border-box}
+#gate .gbox{max-width:420px;width:100%;text-align:center}
+#gate .gtitle{font-size:24px;font-weight:700;margin-bottom:12px}
+#gate .gtext{font-size:16px;line-height:1.4;margin-bottom:14px}
+#gate textarea{width:100%;height:160px;box-sizing:border-box;margin-bottom:12px;font-size:13px}
+#gate button{font-size:16px;padding:10px 16px;margin:4px;border-radius:10px;border:0}
+#gate #gErr{color:#ff8a8a;margin-top:10px;font-size:14px}
 .panel{  
  position:absolute;z-index:1000;top:8px;left:8px;right:8px;  
  background:white;padding:10px;border-radius:12px;  
@@ -175,7 +183,8 @@ body.armed .icon-resize,body.armed-icon .icon-resize{display:none!important}
 }
 .icon-rotate::after{content:'';position:absolute;inset:-14px;border-radius:50%}
 body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
-</style>  </head>  <body>  
+</style>  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>  <body>  
 <div id="map"></div>  
 <div id="arrowLayer"><svg id="arrowSvg"></svg></div>  <div id="quickArrows">  
  <div class="qrow"><button class="quick-color" data-draw-color="green" style="background:#19c24a" title="Зелёная стрелка"></button><button class="quick-recolor" data-recolor="green" disabled style="background:#19c24a" title="Перекрасить выбранную стрелку: зелёная">✓</button></div>  
@@ -202,7 +211,7 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
  <button class="filter-color" data-color="pink" style="background:#ed55a6"></button>  
  <button class="filter-color" data-color="white" style="background:#ffffff"></button>  
 </div>  <div class="panel" id="panel">  
- <div class="title">GRODNO DRIVE</div>  
+ <div class="title">Малосельци</div>  
  <div id="status">Загрузка карты...</div>     <div style="display:none"><div class="sub">Территория</div>  
  <div class="row">  
   <button id="draw">НАЧАТЬ РИСОВАТЬ</button>  
@@ -353,6 +362,13 @@ let editing=null;
 let newArrowDashed=false;  
 let activeArrowFilter='all';  
   
+/* СЕРВЕР «Малосельци» */
+const API_URL='https://maloseltsy-api.stopkobra.workers.dev';
+const tg=window.Telegram&&window.Telegram.WebApp;
+const INIT=(tg&&tg.initData)?tg.initData:'';
+let READONLY=true;
+const SERVER={arrows:[],icons:[]};
+let saveTimer=null,saving=false,saveAgain=false;
 const STORAGE_KEY='grodno_drive_arrows_v3';  
   
 /* У НОВОЙ СТРЕЛКИ ОДНА ТОЧКА ИЗГИБА */  
@@ -420,20 +436,21 @@ function makeControls(start,tip,oldControl){
 /* СОХРАНЕНИЕ */  
 function saveArrows(){  
  try{  
-  const data=arrows.map(a=>({  
+  if(READONLY)return;  
+  SERVER.arrows=arrows.map(a=>({  
    id:a.id,color:a.color,start:a.start,tip:a.tip,  
    controls:a.controls,width:a.width,dashed:a.dashed  
   }));  
-  localStorage.setItem(STORAGE_KEY,JSON.stringify(data));  
+  queueSave();  
  }catch(e){  
-  setStatus('Не удалось сохранить стрелки в браузере.');  
+  setStatus('Не удалось подготовить стрелки к сохранению.');  
  }  
 }  
   
 function loadArrows(){  
  bulkLoad=true;  
  try{  
-  const data=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');  
+  const data=JSON.parse(JSON.stringify(SERVER.arrows||[]));  
   if(!Array.isArray(data))return;  
   
   /* ОДНОРАЗОВОЕ ВОССТАНОВЛЕНИЕ стрелок, изменённых прошлой правкой */  
@@ -596,7 +613,7 @@ function createArrow(color,start,tip,control,width,save,dashed){
  a.hTip=makeHandle(a,'tip');  
   
  a.elHit.addEventListener('pointerdown',function(e){  
-  if(armedColor)return;  
+  if(armedColor||READONLY)return;  
   if(activeArrowFilter!=='all'&&a.color!==activeArrowFilter)return;  
   e.preventDefault();  
   e.stopPropagation();  
@@ -1194,10 +1211,10 @@ let icons=[],selectedIcon=null,armedIcon=null,iconEditing=null;
 
 function saveIcons(){
  try{
-  localStorage.setItem(ICON_KEY,JSON.stringify(
-   icons.map(i=>({type:i.type,lng:i.lng,lat:i.lat,size:i.size,ang:i.ang}))
-  ));
- }catch(e){setStatus('Не удалось сохранить знаки в браузере.')}
+  if(READONLY)return;
+  SERVER.icons=icons.map(i=>({type:i.type,lng:i.lng,lat:i.lat,size:i.size,ang:i.ang}));
+  queueSave();
+ }catch(e){setStatus('Не удалось подготовить знаки к сохранению.')}
 }
 
 const iconRot=document.createElement('div');
@@ -1305,7 +1322,7 @@ function makeIcon(type,lng,lat,size,ang){
 
 function loadIcons(){
  try{
-  const data=JSON.parse(localStorage.getItem(ICON_KEY)||'[]');
+  const data=JSON.parse(JSON.stringify(SERVER.icons||[]));
   if(!Array.isArray(data))return;
   data.forEach(d=>{
    if(!d||!ICON_SVG[d.type]||!Number.isFinite(Number(d.lng))||!Number.isFinite(Number(d.lat)))return;
@@ -1368,7 +1385,7 @@ function deleteIcon(){
 }
 
 function beginIconDrag(e,ic){
- if(armedColor||armedIcon||!e.isPrimary)return;
+ if(READONLY||armedColor||armedIcon||!e.isPrimary)return;
  e.preventDefault();
  e.stopPropagation();
  if(selectedIcon!==ic)selectIcon(ic);
@@ -1608,8 +1625,107 @@ document.querySelectorAll('.filter-color').forEach(button=>{
  });  
 });  
   
+/* СВЯЗЬ С СЕРВЕРОМ */
+function queueSave(){
+ clearTimeout(saveTimer);
+ saveTimer=setTimeout(flushSave,700);
+}
+async function flushSave(){
+ saveTimer=null;
+ if(READONLY||!INIT)return;
+ if(saving){saveAgain=true;return}
+ saving=true;
+ try{
+  const r=await fetch(API_URL+'/api/state',{
+   method:'PUT',
+   headers:{'Authorization':'tma '+INIT,'Content-Type':'application/json'},
+   body:JSON.stringify({arrows:SERVER.arrows,icons:SERVER.icons})
+  });
+  if(!r.ok){
+   const j=await r.json().catch(function(){return {}});
+   setStatus('Не удалось сохранить на сервере: '+(j.error||r.status));
+  }
+ }catch(e){
+  setStatus('Нет связи с сервером. Изменения не сохранены.');
+ }
+ saving=false;
+ if(saveAgain){saveAgain=false;flushSave();}
+}
+document.addEventListener('visibilitychange',function(){
+ if(document.hidden&&saveTimer){clearTimeout(saveTimer);flushSave();}
+});
+
+function gateBox(html){
+ let o=document.getElementById('gate');
+ if(!o){o=document.createElement('div');o.id='gate';document.body.appendChild(o);}
+ o.innerHTML='<div class="gbox">'+html+'</div>';
+ o.style.display='flex';
+ return o;
+}
+function showGate(msg){
+ const o=gateBox('<div class="gtitle">Малосельци</div><div class="gtext"></div>');
+ o.querySelector('.gtext').textContent=msg;
+}
+function showExport(){
+ let a=[],i=[];
+ try{a=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]')}catch(e){}
+ try{i=JSON.parse(localStorage.getItem(ICON_KEY)||'[]')}catch(e){}
+ const txt=JSON.stringify({arrows:a,icons:i});
+ const o=gateBox('<div class="gtitle">Перенос стрелок</div><div class="gtext"></div><textarea id="gArea" readonly></textarea><button id="gCopy">Скопировать всё</button>');
+ o.querySelector('.gtext').textContent='Стрелок: '+a.length+', знаков: '+i.length+'. Нажмите «Скопировать всё», затем вставьте текст в приложении через Telegram.';
+ const ta=o.querySelector('#gArea');ta.value=txt;
+ const btn=o.querySelector('#gCopy');
+ btn.onclick=async function(){
+  try{await navigator.clipboard.writeText(txt);btn.textContent='Скопировано ✓';}
+  catch(e){ta.select();try{document.execCommand('copy');btn.textContent='Скопировано ✓';}catch(e2){}}
+ };
+}
+function showImport(){
+ const o=gateBox('<div class="gtitle">Первый запуск</div><div class="gtext">Карта на сервере пока пуста. Если у вас есть старые стрелки, вставьте скопированный текст и нажмите «Загрузить».</div><textarea id="gArea" placeholder="Вставьте текст сюда"></textarea><div><button id="gGo">Загрузить</button><button id="gSkip">Пропустить</button></div><div id="gErr"></div>');
+ const err=o.querySelector('#gErr');
+ o.querySelector('#gSkip').onclick=function(){o.style.display='none';};
+ o.querySelector('#gGo').onclick=async function(){
+  err.textContent='';
+  let d;
+  try{d=JSON.parse(o.querySelector('#gArea').value);}catch(e){err.textContent='Это не похоже на скопированный текст.';return}
+  if(!d||!Array.isArray(d.arrows)||!Array.isArray(d.icons)){err.textContent='В тексте нет стрелок и знаков.';return}
+  const arrowsIn=d.arrows.filter(function(x){return x&&x.start&&x.tip}).map(function(x){
+   return {color:x.color,start:x.start,tip:x.tip,controls:x.controls||(x.control?[x.control]:[]),width:Number(x.width)||3,dashed:!!x.dashed};
+  });
+  try{
+   const r=await fetch(API_URL+'/api/state',{method:'PUT',
+    headers:{'Authorization':'tma '+INIT,'Content-Type':'application/json'},
+    body:JSON.stringify({arrows:arrowsIn,icons:d.icons})});
+   const j=await r.json().catch(function(){return {}});
+   if(!r.ok){err.textContent='Ошибка: '+(j.error||r.status);return}
+   location.reload();
+  }catch(e){err.textContent='Нет связи с сервером.';}
+ };
+}
+
+const stateReady=(async function(){
+ if(!INIT){
+  if(location.hash==='#export')showExport();
+  else showGate('Откройте приложение через Telegram: @maloseltsy_bot');
+  return;
+ }
+ try{tg.ready();tg.expand();}catch(e){}
+ try{
+  const r=await fetch(API_URL+'/api/state',{headers:{'Authorization':'tma '+INIT}});
+  const j=await r.json().catch(function(){return {}});
+  if(!r.ok){showGate(j.error||('Ошибка сервера ('+r.status+')'));return}
+  SERVER.arrows=Array.isArray(j.arrows)?j.arrows:[];
+  SERVER.icons=Array.isArray(j.icons)?j.icons:[];
+  READONLY=(j.role!=='admin');
+  document.body.classList.toggle('readonly',READONLY);
+  if(!READONLY&&!SERVER.arrows.length&&!SERVER.icons.length)showImport();
+ }catch(e){
+  showGate('Нет связи с сервером. Проверьте интернет и откройте приложение заново.');
+ }
+})();
+
 /* ЗАГРУЗКА КАРТЫ */  
-map.on('load',function(){  
+map.on('load',async function(){  
  map.addSource('mask',{type:'geojson',data:emptyFC()});  
  map.addSource('drawing',{type:'geojson',data:emptyFC()});  
  map.addSource('dots',{type:'geojson',data:emptyFC()});  
@@ -1642,6 +1758,7 @@ map.on('load',function(){
   
  mapReady=true;  
  setStatus('Карта загружена. Версия v2: только Google, фильтр цветов без прозрачности.');  
+ await stateReady;
  loadArrows();
  loadIcons();
  updateDrawing();  
@@ -1652,4 +1769,4 @@ map.on('load',function(){
   
 map.on('error',e=>console.log(e));  
 </script>  </body>  
-  </html>
+   </html>
