@@ -95,10 +95,10 @@ button.active{outline:3px solid #222}
 }
 @keyframes arrowBlink{
  0%,100%{opacity:1}
- 50%{opacity:.82}
+ 50%{opacity:.2}
 }
 .arrow-blink{
- animation:none;
+ animation:arrowBlink 1s ease-in-out infinite;
 }  
 .arrow-hit{  
  fill:none;stroke:transparent;stroke-width:30;stroke-linecap:round;  
@@ -360,7 +360,25 @@ let armedColor=null;
 let drawingArrow=null;  
 let editing=null;  
 let newArrowDashed=false;  
-let activeArrowFilter='all';  
+/* Фильтр цветов: можно выбрать несколько; остальные цвета скрыты */
+const activeColors=new Set();
+const FILTER_KEY='maloseltsy_filter_v1';
+function filterOn(){return activeColors.size>0}
+function isColorActive(c){return activeColors.size===0||activeColors.has(c)}
+function syncFilterButtons(){
+ document.querySelectorAll('.filter-color').forEach(function(b){
+  const c=b.dataset.color;
+  b.classList.toggle('active',c==='all'?activeColors.size===0:activeColors.has(c));
+ });
+}
+function saveFilter(){try{localStorage.setItem(FILTER_KEY,JSON.stringify(Array.from(activeColors)))}catch(e){}}
+function restoreFilter(){
+ try{
+  const v=JSON.parse(localStorage.getItem(FILTER_KEY)||'[]');
+  if(Array.isArray(v))v.forEach(function(c){if(colorNames[c])activeColors.add(c)});
+ }catch(e){}
+ syncFilterButtons();
+}  
   
 /* СЕРВЕР «Малосельци» */
 const API_URL='https://maloseltsy-api.stopkobra.workers.dev';
@@ -369,6 +387,8 @@ const INIT=(tg&&tg.initData)?tg.initData:'';
 let READONLY=true;
 const SERVER={arrows:[],icons:[]};
 let saveTimer=null,saving=false,saveAgain=false;
+const r7=v=>Math.round(Number(v)*1e7)/1e7;
+const rp=p=>({lng:r7(p.lng),lat:r7(p.lat)});
 const STORAGE_KEY='grodno_drive_arrows_v3';  
   
 /* У НОВОЙ СТРЕЛКИ ОДНА ТОЧКА ИЗГИБА */  
@@ -438,8 +458,8 @@ function saveArrows(){
  try{  
   if(READONLY)return;  
   SERVER.arrows=arrows.map(a=>({  
-   id:a.id,color:a.color,start:a.start,tip:a.tip,  
-   controls:a.controls,width:a.width,dashed:a.dashed  
+   color:a.color,start:rp(a.start),tip:rp(a.tip),  
+   controls:a.controls.map(rp),width:a.width,dashed:a.dashed  
   }));  
   queueSave();  
  }catch(e){  
@@ -614,7 +634,7 @@ function createArrow(color,start,tip,control,width,save,dashed){
   
  a.elHit.addEventListener('pointerdown',function(e){  
   if(armedColor||READONLY)return;  
-  if(activeArrowFilter!=='all'&&a.color!==activeArrowFilter)return;  
+  if(filterOn()&&!isColorActive(a.color))return;  
   e.preventDefault();  
   e.stopPropagation();  
   if(selected!==a){selectArrow(a);return}  
@@ -705,10 +725,10 @@ function renderArrows(){
   const g=geom(a.start,a.tip,a.controls,a.width);  
   const col=colorOf(a.color);  
   const dash=a.dashed?'10 8':'none';  
-  const visible=activeArrowFilter==='all'||a.color===activeArrowFilter;  
+  const visible=isColorActive(a.color);  
   const opacity=1;  
   a.g.style.display=visible?'':'none';
-  a.g.classList.toggle('arrow-blink',activeArrowFilter!=='all'&&a.color===activeArrowFilter&&a.dashed);  
+  a.g.classList.toggle('arrow-blink',filterOn()&&visible&&a.dashed&&a!==selected);  
   
   a.elHalo.setAttribute('d',g.d);  
   a.elHalo.setAttribute('stroke','#fff');  
@@ -761,8 +781,11 @@ function renderArrows(){
  /* Сплошные стрелки всегда снизу, прерывистые — поверх них */
  if(arrowOrderDirty){
   arrowOrderDirty=false;
-  arrows.filter(a=>!a.dashed).forEach(a=>arrowSvg.insertBefore(a.g,tmpG));
-  arrows.filter(a=>a.dashed).forEach(a=>arrowSvg.insertBefore(a.g,tmpG));
+  const dim=function(a){return filterOn()&&!isColorActive(a.color)};
+  arrows.filter(a=>dim(a)&&!a.dashed).forEach(a=>arrowSvg.insertBefore(a.g,tmpG));
+  arrows.filter(a=>dim(a)&&a.dashed).forEach(a=>arrowSvg.insertBefore(a.g,tmpG));
+  arrows.filter(a=>!dim(a)&&!a.dashed).forEach(a=>arrowSvg.insertBefore(a.g,tmpG));
+  arrows.filter(a=>!dim(a)&&a.dashed).forEach(a=>arrowSvg.insertBefore(a.g,tmpG));
  }
   
  if(drawingArrow){  
@@ -1033,7 +1056,7 @@ function cancelDrawingArrow(){
 /* РЕДАКТИРОВАНИЕ ТОЧЕК */  
 function beginEdit(e,a,type,captureEl,index){  
  if(armedColor||!e.isPrimary)return;  
- if(activeArrowFilter!=='all'&&a.color!==activeArrowFilter)return;  
+ if(filterOn()&&!isColorActive(a.color))return;  
   
  e.preventDefault();  
  e.stopPropagation();  
@@ -1212,7 +1235,7 @@ let icons=[],selectedIcon=null,armedIcon=null,iconEditing=null;
 function saveIcons(){
  try{
   if(READONLY)return;
-  SERVER.icons=icons.map(i=>({type:i.type,lng:i.lng,lat:i.lat,size:i.size,ang:i.ang}));
+  SERVER.icons=icons.map(i=>({type:i.type,lng:r7(i.lng),lat:r7(i.lat),size:i.size,ang:i.ang}));
   queueSave();
  }catch(e){setStatus('Не удалось подготовить знаки к сохранению.')}
 }
@@ -1600,17 +1623,15 @@ document.querySelectorAll('.filter-color').forEach(button=>{
   e.stopPropagation();  
   
   const color=this.dataset.color;  
-  activeArrowFilter=  
-   activeArrowFilter===color&&color!=='all'  
-    ?'all'  
-    :color;  
+  if(color==='all')activeColors.clear();  
+  else if(activeColors.has(color))activeColors.delete(color);  
+  else activeColors.add(color);  
   
-  document.querySelectorAll('.filter-color').forEach(b=>{  
-   b.classList.toggle('active',b.dataset.color===activeArrowFilter);  
-  });  
+  syncFilterButtons();  
+  saveFilter();  
+  arrowOrderDirty=true;  
   
-  if(selected&&activeArrowFilter!=='all'&&  
-     selected.color!==activeArrowFilter){  
+  if(selected&&filterOn()&&!isColorActive(selected.color)){  
    selectArrow(null);  
   }else{  
    renderArrows();  
@@ -1618,9 +1639,9 @@ document.querySelectorAll('.filter-color').forEach(button=>{
   
   requestAnimationFrame(function(){try{map.triggerRepaint()}catch(err){}});  
   setStatus(  
-   activeArrowFilter==='all'  
+   !filterOn()  
     ?'Показаны все стрелки.'  
-    :'Выделены стрелки: '+colorNames[activeArrowFilter]+'. Остальные скрыты.'  
+    :'Показаны только: '+Array.from(activeColors).map(function(c){return colorNames[c]}).join(', ')+'. Нажмите другой цвет, чтобы добавить.'  
   );  
  });  
 });  
@@ -1759,6 +1780,7 @@ map.on('load',async function(){
  mapReady=true;  
  setStatus('Карта загружена. Версия v2: только Google, фильтр цветов без прозрачности.');  
  await stateReady;
+ restoreFilter();
  loadArrows();
  loadIcons();
  updateDrawing();  
