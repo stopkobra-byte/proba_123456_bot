@@ -404,7 +404,7 @@ let editing=null;
 let newArrowDashed=false;  
 /* Фильтр цветов: можно выбрать несколько; остальные цвета скрыты */
 const activeColors=new Set();
-const UID=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.id)||0;
+const UID=(window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initDataUnsafe&&window.Telegram.WebApp.initDataUnsafe.user&&window.Telegram.WebApp.initDataUnsafe.user.id)||0;
 const FILTER_KEY='maloseltsy_filter_v2_'+UID;
 function filterOn(){return activeColors.size>0}
 function isColorActive(c){return activeColors.size===0||activeColors.has(c)}
@@ -1856,4 +1856,4 @@ map.on('load',async function(){
   
 map.on('error',e=>console.log(e));  
 </script>  </body>  
-   </html>
+  </html>
