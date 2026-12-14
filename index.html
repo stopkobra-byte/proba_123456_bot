@@ -18,20 +18,30 @@ body.readonly #quickArrows,body.readonly #arrCtl{display:none!important}
 #gate textarea{width:100%;height:160px;box-sizing:border-box;margin-bottom:12px;font-size:13px}
 #gate button{font-size:16px;padding:10px 16px;margin:4px;border-radius:10px;border:0}
 #gate #gErr{color:#ff8a8a;margin-top:10px;font-size:14px}
-#winterSplash{position:fixed;inset:0;z-index:99990;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#244f70 0%,#102b46 48%,#071827 100%);color:#fff;font-family:system-ui,sans-serif;transition:opacity .55s ease,visibility .55s ease}
+#winterSplash{position:fixed;inset:0;z-index:99990;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 28%,#285d7c 0%,#12334f 42%,#061522 100%);color:#fff;font-family:system-ui,sans-serif;transition:opacity .5s ease,visibility .5s ease}
 #winterSplash.hide{opacity:0;visibility:hidden;pointer-events:none}
-#winterSplash:before,#winterSplash:after{content:'';position:absolute;inset:-30%;background-image:radial-gradient(2px 2px at 20% 25%,#fff 98%,transparent),radial-gradient(2px 2px at 70% 55%,#dff5ff 98%,transparent),radial-gradient(1.5px 1.5px at 45% 80%,#fff 98%,transparent),radial-gradient(2px 2px at 85% 15%,#fff 98%,transparent);background-size:190px 190px,240px 240px,160px 160px,210px 210px;opacity:.6;animation:snowDrift 18s linear infinite}
-#winterSplash:after{opacity:.28;transform:scale(1.3);animation-duration:28s;animation-direction:reverse}
-#winterSplash .winter-card{position:relative;z-index:1;width:min(86vw,360px);padding:30px 24px 26px;text-align:center;border:1px solid #ffffff30;border-radius:28px;background:linear-gradient(145deg,#ffffff1c,#ffffff08);box-shadow:0 24px 70px #0006;backdrop-filter:blur(12px)}
-#winterSplash .winter-tree{font-size:104px;line-height:1.2;filter:drop-shadow(0 10px 16px #0006);animation:treeFloat 3.4s ease-in-out infinite}
-#winterSplash .winter-brand{margin-top:8px;font-size:23px;font-weight:800;letter-spacing:3px;text-shadow:0 2px 12px #0008}
-#winterSplash .winter-sub{margin-top:7px;color:#c9e8f7;font-size:12px;letter-spacing:2px;text-transform:uppercase}
-#winterSplash .winter-track{height:4px;margin:25px 8px 0;border-radius:10px;background:#ffffff25;overflow:hidden}
-#winterSplash .winter-track:after{content:'';display:block;width:38%;height:100%;border-radius:10px;background:linear-gradient(90deg,#8de7ff,#fff);animation:winterProgress 1.8s ease-in-out infinite}
+#winterSplash:before,#winterSplash:after{content:'';position:absolute;inset:-35%;pointer-events:none;background-image:radial-gradient(2px 2px at 12% 18%,#fff 98%,transparent),radial-gradient(2px 2px at 72% 45%,#e4f8ff 98%,transparent),radial-gradient(1.5px 1.5px at 43% 78%,#fff 98%,transparent),radial-gradient(2px 2px at 88% 12%,#fff 98%,transparent);background-size:170px 170px,230px 230px,145px 145px,205px 205px;opacity:.72;animation:snowDrift 10s linear infinite}
+#winterSplash:after{opacity:.3;transform:scale(1.35);animation-duration:16s;animation-direction:reverse}
+#winterSplash .winter-card{position:relative;z-index:1;width:min(90vw,390px);padding:24px 20px 22px;text-align:center;border:1px solid #c9efff55;border-radius:26px;background:linear-gradient(150deg,#ffffff22,#ffffff08 55%,#7ddcff12);box-shadow:0 25px 85px #0009,inset 0 1px #ffffff38;backdrop-filter:blur(15px)}
+#winterSplash .winter-scene{position:relative;height:150px;display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:8px}
+#winterSplash .winter-tree{font-size:104px;line-height:1;filter:drop-shadow(0 10px 15px #0008);animation:treeFloat 2.8s ease-in-out infinite}
+#winterSplash .winter-sign{width:62px;height:76px;padding:7px;border-radius:15px;background:linear-gradient(145deg,#ffffff30,#ffffff0d);border:1px solid #ffffff45;box-shadow:0 8px 22px #0005;display:flex;align-items:center;justify-content:center;animation:signFloat 3s ease-in-out infinite}
+#winterSplash .winter-sign:nth-child(3){animation-delay:.35s}
+#winterSplash .winter-sign svg{width:100%;height:100%;filter:drop-shadow(0 2px 3px #0006)}
+#winterSplash .winter-brand{margin-top:5px;font-size:23px;font-weight:900;letter-spacing:3px;text-shadow:0 2px 16px #0009}
+#winterSplash .winter-sub{margin-top:7px;color:#c9eaff;font-size:11px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase}
+#winterSplash .winter-caption{margin-top:13px;color:#e8f7ff;font-size:12px;letter-spacing:.5px;opacity:.88}
+#winterSplash .winter-cross{width:42px;height:42px;margin:11px auto 0;opacity:.96;filter:drop-shadow(0 3px 8px #0008);animation:signFloat 3.2s ease-in-out infinite}
+#winterSplash .winter-track{height:5px;margin:22px 4px 0;border-radius:10px;background:#ffffff25;overflow:hidden;box-shadow:0 0 12px #80dfff35}
+#winterSplash .winter-track:after{content:'';display:block;width:34%;height:100%;border-radius:10px;background:linear-gradient(90deg,#54cfff,#fff,#8ce8ff);box-shadow:0 0 12px #8ce8ff;animation:winterProgress 1.25s ease-in-out infinite}
 @keyframes snowDrift{from{transform:translate3d(0,-3%,0)}to{transform:translate3d(-4%,8%,0)}}
-@keyframes treeFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
-@keyframes winterProgress{0%{transform:translateX(-110%)}100%{transform:translateX(300%)}}
-@media(prefers-reduced-motion:reduce){#winterSplash *,#winterSplash:before,#winterSplash:after{animation:none!important}}
+@keyframes treeFloat{0%,100%{transform:translateY(2px) scale(1)}50%{transform:translateY(-6px) scale(1.025)}}
+@keyframes signFloat{0%,100%{transform:translateY(3px)}50%{transform:translateY(-5px)}}
+@keyframes winterProgress{0%{transform:translateX(-115%)}100%{transform:translateX(310%)}}
+/* Мягкие огоньки по контуру стрелок: цвет свечения совпадает с цветом стрелки */
+@keyframes selectedColorGlow{0%,100%{filter:drop-shadow(0 0 2px var(--selected-glow)) drop-shadow(0 0 5px var(--selected-glow))}50%{filter:drop-shadow(0 0 4px var(--selected-glow)) drop-shadow(0 0 10px var(--selected-glow))}}
+.single-color-glow{animation:selectedColorGlow 1.7s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){#winterSplash *,#winterSplash:before,#winterSplash:after,.single-color-glow{animation:none!important}}
 
 .panel{  
  position:absolute;z-index:1000;top:8px;left:8px;right:8px;  
@@ -196,7 +206,11 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
 </style>  <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>  <body>  
 <div id="map"></div>
-<div id="winterSplash"><div class="winter-card"><div class="winter-tree">🎄</div><div class="winter-brand">МАЛОСЕЛЬЦИ</div><div class="winter-sub">Зимняя версия</div><div class="winter-track"></div></div></div>  
+<div id="winterSplash"><div class="winter-card"><div class="winter-scene">
+ <div class="winter-sign" aria-label="Светофор"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="30" y="5" width="40" height="90" rx="10" fill="#222" stroke="#fff" stroke-width="3"/><circle cx="50" cy="27" r="10" fill="#e62222"/><circle cx="50" cy="50" r="10" fill="#f0c419"/><circle cx="50" cy="73" r="10" fill="#19c24a"/></svg></div>
+ <div class="winter-tree">🎄</div>
+ <div class="winter-sign" aria-label="Главная дорога"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="19" y="19" width="62" height="62" rx="7" transform="rotate(45 50 50)" fill="#fff" stroke="#000" stroke-width="2.4"/><rect x="23" y="23" width="54" height="54" rx="5" transform="rotate(45 50 50)" fill="none" stroke="#000" stroke-width="1.4"/><rect x="33" y="33" width="34" height="34" rx="5" transform="rotate(45 50 50)" fill="#FFCB00" stroke="#000" stroke-width="2.2"/></svg></div>
+ </div><div class="winter-brand">МАЛОСЕЛЬЦИ</div><div class="winter-sub">Зимняя версия</div><div class="winter-caption">Знаки • перекрёстки • правила движения</div><div class="winter-cross" aria-label="Перекрёсток"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="50" r="43" fill="#263f50" stroke="#dff7ff" stroke-width="3"/><path d="M50 10V90M10 50H90" stroke="#f2f8fb" stroke-width="23"/><path d="M50 12V30M50 70V88M12 50H30M70 50H88" stroke="#91aab8" stroke-width="3" stroke-dasharray="5 4"/><circle cx="50" cy="50" r="13" fill="#1fa84f" stroke="#fff" stroke-width="3"/><path d="M43 50l5 5 10-12" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="winter-track"></div></div></div>  
 <div id="arrowLayer"><svg id="arrowSvg"></svg></div>  <div id="quickArrows">  
  <div class="qrow"><button class="quick-color" data-draw-color="green" style="background:#19c24a" title="Зелёная стрелка"></button><button class="quick-recolor" data-recolor="green" disabled style="background:#19c24a" title="Перекрасить выбранную стрелку: зелёная">✓</button></div>  
  <div class="qrow"><button class="quick-color" data-draw-color="red" style="background:#e62222" title="Красная стрелка"></button><button class="quick-recolor" data-recolor="red" disabled style="background:#e62222" title="Перекрасить выбранную стрелку: красная">✓</button></div>  
@@ -720,6 +734,10 @@ function renderArrows(){
   const visible=isArrowColorVisible(a.color);  
   const opacity=1;  
   a.g.style.display=visible?'':'none';
+  const singleColorSelected=activeArrowFilters.length===1&&activeArrowFilters[0]===a.color;
+  const glowColors={blue:'#28a8ff',green:'#22e66b',yellow:'#ffd52e',red:'#ff4545'};
+  a.g.style.setProperty('--selected-glow',glowColors[a.color]||colorOf(a.color));
+  a.g.classList.toggle('single-color-glow',singleColorSelected&&visible&&!!glowColors[a.color]);
   const animateDashed=a.dashed&&activeArrowFilters.includes(a.color);
   a.g.classList.toggle('arrow-blink',animateDashed);
   a.elLine.classList.toggle('arrow-flow',animateDashed);  
@@ -772,11 +790,14 @@ function renderArrows(){
   }  
  });  
   
- /* Сплошные стрелки всегда снизу, прерывистые — поверх них */
+ /* Один выбранный цвет: сплошные сверху. Несколько цветов или все: пунктирные сверху. */
  if(arrowOrderDirty){
   arrowOrderDirty=false;
-  arrows.filter(a=>!a.dashed).forEach(a=>arrowSvg.insertBefore(a.g,tmpG));
-  arrows.filter(a=>a.dashed).forEach(a=>arrowSvg.insertBefore(a.g,tmpG));
+  const oneColor=activeArrowFilters.length===1;
+  const bottom=oneColor?arrows.filter(a=>a.dashed):arrows.filter(a=>!a.dashed);
+  const top=oneColor?arrows.filter(a=>!a.dashed):arrows.filter(a=>a.dashed);
+  bottom.forEach(a=>arrowSvg.insertBefore(a.g,tmpG));
+  top.forEach(a=>arrowSvg.insertBefore(a.g,tmpG));
  }
   
  if(drawingArrow){  
@@ -1625,6 +1646,7 @@ document.querySelectorAll('.filter-color').forEach(button=>{
   document.querySelectorAll('.filter-color').forEach(b=>{
    b.classList.toggle('active',b.dataset.color==='all'?activeArrowFilters.length===0:activeArrowFilters.includes(b.dataset.color));
   });
+  arrowOrderDirty=true;
   if(selected&&!isArrowColorVisible(selected.color))selectArrow(null);
   else renderArrows();
   requestAnimationFrame(function(){try{map.triggerRepaint()}catch(err){}});
@@ -1734,6 +1756,7 @@ const stateReady=(async function(){
 })();
 
 /* ЗАГРУЗКА КАРТЫ */  
+const winterSplashStartedAt=Date.now();
 map.on('load',async function(){  
  map.addSource('mask',{type:'geojson',data:emptyFC()});  
  map.addSource('drawing',{type:'geojson',data:emptyFC()});  
@@ -1775,9 +1798,13 @@ map.on('load',async function(){
  updateQuickButtons();  
  renderArrows();
  const splash=document.getElementById('winterSplash');
- if(splash)requestAnimationFrame(()=>splash.classList.add('hide'));
+ const splashWait=Math.max(0,2000-(Date.now()-winterSplashStartedAt));
+ if(splash){
+  await new Promise(resolve=>setTimeout(resolve,splashWait));
+  requestAnimationFrame(()=>splash.classList.add('hide'));
+ }
 });  
   
 map.on('error',e=>console.log(e));  
 </script>  </body>  
-  </html>
+                                                                                                                                                                                                                                                       </html>
