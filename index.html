@@ -38,10 +38,10 @@ body.readonly #quickArrows,body.readonly #arrCtl{display:none!important}
 @keyframes treeFloat{0%,100%{transform:translateY(2px) scale(1)}50%{transform:translateY(-6px) scale(1.025)}}
 @keyframes signFloat{0%,100%{transform:translateY(3px)}50%{transform:translateY(-5px)}}
 @keyframes winterProgress{0%{transform:translateX(-115%)}100%{transform:translateX(310%)}}
-/* Мягкие огоньки по контуру стрелок: цвет свечения совпадает с цветом стрелки */
-@keyframes selectedColorGlow{0%,100%{filter:drop-shadow(0 0 2px var(--selected-glow)) drop-shadow(0 0 5px var(--selected-glow))}50%{filter:drop-shadow(0 0 4px var(--selected-glow)) drop-shadow(0 0 10px var(--selected-glow))}}
-.single-color-glow{animation:selectedColorGlow 1.7s ease-in-out infinite}
-@media(prefers-reduced-motion:reduce){#winterSplash *,#winterSplash:before,#winterSplash:after,.single-color-glow{animation:none!important}}
+/* Нежные разноцветные гирлянды по стрелке: красный, зелёный, синий */
+@keyframes christmasBulbs{0%,100%{opacity:.68;stroke-dashoffset:0}50%{opacity:.96;stroke-dashoffset:-7}}
+.arrow-christmas-lights{animation:christmasBulbs 2.8s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){#winterSplash *,#winterSplash:before,#winterSplash:after,.arrow-christmas-lights{animation:none!important}}
 
 .panel{  
  position:absolute;z-index:1000;top:8px;left:8px;right:8px;  
@@ -374,8 +374,16 @@ function updateDrawing(){
 /* СТРЕЛКИ */  
 const SVGNS='http://www.w3.org/2000/svg';  
 const arrowLayer=document.getElementById('arrowLayer');  
-const arrowSvg=document.getElementById('arrowSvg');  
-  
+const arrowSvg=document.getElementById('arrowSvg');
+
+/* Гирлянда из красных, зелёных и синих лампочек */
+if(!document.getElementById('christmasArrowLights')){
+ const defs=sv('defs',{});
+ const grad=sv('linearGradient',{id:'christmasArrowLights',x1:'0%',y1:'0%',x2:'100%',y2:'0%'});
+ [['0%','#ff3030'],['16.6%','#ff3030'],['33.3%','#20d95e'],['50%','#20d95e'],['66.6%','#258cff'],['83.3%','#258cff'],['100%','#ff3030']].forEach(([offset,color])=>grad.appendChild(sv('stop',{offset,'stop-color':color})));
+ defs.appendChild(grad);arrowSvg.insertBefore(defs,arrowSvg.firstChild);
+}
+
 let arrows=[];  
 let arrowOrderDirty=true;  
 let bulkLoad=false;  
@@ -735,9 +743,11 @@ function renderArrows(){
   const opacity=1;  
   a.g.style.display=visible?'':'none';
   const singleColorSelected=activeArrowFilters.length===1&&activeArrowFilters[0]===a.color;
-  const glowColors={blue:'#28a8ff',green:'#22e66b',yellow:'#ffd52e',red:'#ff4545'};
-  a.g.style.setProperty('--selected-glow',glowColors[a.color]||colorOf(a.color));
-  a.g.classList.toggle('single-color-glow',singleColorSelected&&visible&&!!glowColors[a.color]);
+  /* Огоньки-гирлянда: красный, зелёный и синий на рамке стрелок выбранного цвета */
+  a.elLights.setAttribute('d',g.d);
+  a.elLights.setAttribute('stroke-width',String(Math.max(4,a.width+4)));
+  a.elLights.setAttribute('opacity',singleColorSelected&&visible?'0.82':'0');
+  a.elLights.style.display=singleColorSelected&&visible?'':'none';
   const animateDashed=a.dashed&&activeArrowFilters.includes(a.color);
   a.g.classList.toggle('arrow-blink',animateDashed);
   a.elLine.classList.toggle('arrow-flow',animateDashed);  
@@ -1807,4 +1817,4 @@ map.on('load',async function(){
   
 map.on('error',e=>console.log(e));  
 </script>  </body>  
-                                                                                                                                                                                                                                                       </html>
+  </html>
