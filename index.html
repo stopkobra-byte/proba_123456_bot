@@ -221,6 +221,19 @@ body.armed .icon-resize,body.armed-icon .icon-resize{display:none!important}
 }
 .icon-rotate::after{content:'';position:absolute;inset:-14px;border-radius:50%}
 body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
+
+/* GRODNO TAKT: отдельный экран панорам Яндекса */
+#panoramaOpen{position:fixed;z-index:5000;right:14px;bottom:18px;border:2px solid #fff;border-radius:16px;background:#111;color:#fff;padding:14px 19px;font-size:17px;font-weight:800;box-shadow:0 3px 14px #0009;display:flex;align-items:center;gap:9px;touch-action:manipulation}
+#panoramaOpen:active{transform:scale(.97)}
+#panoramaScreen{position:fixed;inset:0;z-index:20000;background:#080b10;display:none;flex-direction:column;color:#fff;font-family:Arial,sans-serif}
+#panoramaHeader{height:62px;min-height:62px;background:#080b10;display:flex;align-items:center;justify-content:space-between;padding:0 12px;gap:8px;border-bottom:1px solid #ffffff30}
+#panoramaBrand{font-size:clamp(17px,4.5vw,25px);font-weight:900;letter-spacing:.4px;white-space:nowrap}
+#panoramaBack{border:0;border-radius:12px;background:#0865ee;color:#fff;padding:12px 14px;font-size:15px;font-weight:800;white-space:nowrap}
+#panoramaClose{border:0;background:transparent;color:#fff;font-size:32px;line-height:1;padding:3px 5px}
+#panoramaPlayer{position:relative;flex:1;min-height:0;width:100%;background:#151a20;overflow:hidden}
+#panoramaMessage{position:absolute;z-index:3;left:16px;right:16px;top:50%;transform:translateY(-50%);text-align:center;color:#fff;font-size:16px;line-height:1.45;background:#111d;padding:16px;border-radius:12px;pointer-events:none}
+@media(max-width:420px){#panoramaOpen{right:12px;bottom:16px;padding:12px 15px;font-size:15px}#panoramaHeader{padding:0 8px}#panoramaBack{padding:11px 10px;font-size:13px}}
+
 </style>  
 </head>  <body>
 <div id="boot">
@@ -256,7 +269,18 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>/* запрос карты начинается сразу, не дожидаясь загрузки карты */
 window.__statePromise=(function(){try{var t=window.Telegram&&window.Telegram.WebApp;if(!t||!t.initData)return null;return fetch("https://maloseltsy-api.stopkobra.workers.dev/api/state",{headers:{"Authorization":"tma "+t.initData}});}catch(e){return null}})();</script>  
-<div id="map"></div>  
+<div id="map"></div>
+
+<button id="panoramaOpen" type="button" aria-label="Открыть панораму"><span style="font-size:23px">◎</span> Панорама</button>
+<div id="panoramaScreen" aria-hidden="true">
+ <div id="panoramaHeader">
+  <div id="panoramaBrand">GRODNO TAKT</div>
+  <button id="panoramaBack" type="button">← Назад к карте</button>
+  <button id="panoramaClose" type="button" aria-label="Закрыть панораму">×</button>
+ </div>
+ <div id="panoramaPlayer"><div id="panoramaMessage">Панорама ещё не открыта.</div></div>
+</div>
+  
 <div id="arrowLayer"><svg id="arrowSvg"></svg></div>  <div id="quickArrows">  
  <button class="quick-all" data-filter-all title="Показать все стрелки">ВСЕ</button>
  <div class="qrow"><button class="quick-color" data-draw-color="green" style="background:#19c24a" title="Зелёная стрелка"></button><button class="quick-recolor" data-recolor="green" disabled style="background:#19c24a" title="Перекрасить выбранную стрелку: зелёная">✓</button></div>  
@@ -2069,5 +2093,74 @@ map.on('load',async function(){
 });  
   
 map.on('error',e=>console.log(e));  
+
+
+/* GRODNO TAKT: панорама Яндекса на отдельном экране.
+   ВСТАВЬТЕ СЮДА свой ключ JavaScript API Яндекс Карт. */
+const YANDEX_PANORAMA_API_KEY = 'ea6a19a5-98c1-4532-b4d0-826ba9f223ec';
+(function(){
+ const openBtn=document.getElementById('panoramaOpen');
+ const screen=document.getElementById('panoramaScreen');
+ const backBtn=document.getElementById('panoramaBack');
+ const closeBtn=document.getElementById('panoramaClose');
+ const playerBox=document.getElementById('panoramaPlayer');
+ let savedView=null;
+ let panoramaPlayer=null;
+ let opening=false;
+ function message(text){
+  let m=document.getElementById('panoramaMessage');
+  if(!m){m=document.createElement('div');m.id='panoramaMessage';playerBox.appendChild(m);}
+  m.textContent=text;m.style.display='block';
+ }
+ function loadYandex(){
+  if(window.ymaps&&window.ymaps.panorama)return Promise.resolve(window.ymaps);
+  if(window.__grodnoYmapsPromise)return window.__grodnoYmapsPromise;
+  window.__grodnoYmapsPromise=new Promise(function(resolve,reject){
+   const script=document.createElement('script');
+   script.src='https://api-maps.yandex.ru/2.1/?lang=ru_RU&apikey='+encodeURIComponent(YANDEX_PANORAMA_API_KEY);
+   script.async=true;
+   script.onload=function(){
+    if(!window.ymaps){reject(new Error('API Яндекса не загрузился'));return;}
+    window.ymaps.ready(function(){resolve(window.ymaps);});
+   };
+   script.onerror=function(){reject(new Error('Не удалось загрузить API Яндекса'));};
+   document.head.appendChild(script);
+  });
+  return window.__grodnoYmapsPromise;
+ }
+ function closePanorama(){
+  screen.style.display='none';screen.setAttribute('aria-hidden','true');
+  playerBox.innerHTML='<div id="panoramaMessage">Панорама ещё не открыта.</div>';
+  if(panoramaPlayer&&panoramaPlayer.destroy){try{panoramaPlayer.destroy();}catch(e){}}
+  panoramaPlayer=null;opening=false;
+  if(savedView){
+   map.jumpTo({center:savedView.center,zoom:savedView.zoom,bearing:savedView.bearing,pitch:savedView.pitch});
+   map.resize();
+  }
+ }
+ async function openPanorama(){
+  if(opening)return;
+  savedView={center:map.getCenter().toArray(),zoom:map.getZoom(),bearing:map.getBearing(),pitch:map.getPitch()};
+  screen.style.display='flex';screen.setAttribute('aria-hidden','false');
+  message('Подключаем панорамы Яндекса…');
+  if(!YANDEX_PANORAMA_API_KEY||YANDEX_PANORAMA_API_KEY==='ВСТАВЬТЕ_СЮДА_API_KEY'){
+   message('Нужен API-ключ Яндекс Карт. Добавим его в одну строку файла — остальные функции не затрагиваются.');
+   return;
+  }
+  opening=true;
+  try{
+   const ymaps=await loadYandex();
+   if(!ymaps.panorama||!ymaps.panorama.isSupported())throw new Error('Панорамы не поддерживаются этим браузером');
+   const c=savedView.center;
+   const m=document.getElementById('panoramaMessage');if(m)m.remove();
+   panoramaPlayer=await ymaps.panorama.createPlayer(playerBox,[c[1],c[0]],{direction:'auto'});
+  }catch(err){message((err&&err.message)?err.message:'Не удалось открыть панораму. Проверьте ключ и доступность панорам в этой точке.');}
+  finally{opening=false;}
+ }
+ openBtn.addEventListener('click',openPanorama);
+ backBtn.addEventListener('click',closePanorama);
+ closeBtn.addEventListener('click',closePanorama);
+})();
+
 </script>  </body>  
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    </html>
