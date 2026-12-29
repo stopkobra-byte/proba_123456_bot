@@ -235,6 +235,12 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
 #panoramaMessage{position:absolute;z-index:3;left:16px;right:16px;top:50%;transform:translateY(-50%);text-align:center;color:#fff;font-size:16px;line-height:1.45;background:#111d;padding:16px;border-radius:12px;pointer-events:none}
 @media(max-width:420px){#panoramaOpen{left:50%!important;right:auto!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;transform:translateX(-50%);padding:7px 12px;min-height:41px;font-size:12px;border-radius:14px}#panoramaHeader{padding:0 8px}#panoramaBack{padding:11px 10px;font-size:13px}}
 
+/* ВИДЕО ДЛЯ СТРЕЛОК */
+#ytVideoScreen{position:fixed;inset:0;z-index:100500;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:16px;background:rgba(0,0,0,.97)}
+#ytVideoClose{align-self:flex-end;border:1px solid #ffffff55;border-radius:10px;background:#202b38;color:#fff;padding:11px 15px;font-size:15px;font-weight:700}
+#ytVideoFrame{width:min(100%,960px);aspect-ratio:16/9;height:auto;max-height:78vh;border:0;border-radius:10px;background:#000}
+.arrow-video-label{font:800 12px Arial,sans-serif;fill:#fff;stroke:#111;stroke-width:3px;paint-order:stroke;pointer-events:none}
+@media(max-width:520px){#ytVideoScreen{padding:8px}#ytVideoFrame{width:100%;max-height:72vh}#ytVideoClose{padding:9px 12px}}
 </style>  
 </head>  <body>
 <div id="boot">
@@ -345,7 +351,10 @@ window.__statePromise=(function(){try{var t=window.Telegram&&window.Telegram.Web
   <button id="arrBigger" class="gray">ДЛИННЕЕ</button>  
   <button id="arrSmaller" class="gray">КОРОЧЕ</button>  
   <button id="thickMore" class="gray">ТОЛЩЕ</button>  
-  <button id="thickLess" class="gray">ТОНЬШЕ</button>  
+  <button id="thickLess" class="gray">ТОНЬШЕ</button>
+  <input id="arrowYoutubeUrl" type="url" inputmode="url" autocomplete="off" placeholder="Ссылка на YouTube" style="width:100%;min-width:0;padding:10px;border:1px solid #657487;border-radius:8px;background:#172333;color:#fff;font-size:14px">
+  <button id="arrowYoutubeSave" class="gray" type="button">ПРИКРЕПИТЬ ВИДЕО</button>
+  <button id="arrowYoutubeRemove" class="gray" type="button">УБРАТЬ ВИДЕО</button>  
  </div>   <div style="display:none"><div class="sep"></div>  
  <div class="row">  
   <button id="copy">КОПИРОВАТЬ GEOJSON</button>  
@@ -362,7 +371,11 @@ window.__statePromise=(function(){try{var t=window.Telegram&&window.Telegram.Web
   Знаки (светофор, главная дорога, перекрёсток) слева под цветными квадратиками: нажми на знак, затем нажми на карту. Знак можно двигать пальцем. Когда знак выбран, тяни зелёный кружок сверху, чтобы повернуть его, а кружок в углу растягивает размер. ＋ увеличивает его, − уменьшает, ✕ или «УДАЛИТЬ» удаляют.<br><br>  
   Все стрелки сохраняются автоматически.  
  </div>  
-</div>  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>  <script>  
+</div>  <div id="ytVideoScreen" aria-hidden="true">
+   <button id="ytVideoClose" type="button">✕ ЗАКРЫТЬ И ВЕРНУТЬСЯ К КАРТЕ</button>
+   <iframe id="ytVideoFrame" title="Обучающее видео" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>  <script>  
 const statusBox=document.getElementById('status');  
 function setStatus(t){statusBox.textContent=t}  
   
@@ -566,8 +579,8 @@ function makeControls(start,tip,oldControl){
 function saveArrows(){  
  try{  
   if(READONLY)return;  
-  SERVER.arrows=arrows.map(a=>({  
-   color:a.color,start:rp(a.start),tip:rp(a.tip),  
+  SERVER.arrows=arrows.map(a=>({
+   uid:a.uid,videoId:a.videoId||'',color:a.color,start:rp(a.start),tip:rp(a.tip),  
    controls:a.controls.map(rp),width:a.width,dashed:a.dashed,nohead:a.nohead?true:undefined  
   }));  
   queueSave();  
@@ -603,6 +616,8 @@ function loadArrows(){
     false,  
     !!item.dashed
    );
+   na.uid=(typeof item.uid==='string'&&item.uid.length<=80)?item.uid:makeArrowUid();
+   na.videoId=(typeof item.videoId==='string'&&/^[A-Za-z0-9_-]{11}$/.test(item.videoId))?item.videoId:'';
    if(item.nohead)na.nohead=true;
   });  
   
@@ -719,6 +734,8 @@ function createArrow(color,start,tip,control,width,save,dashed){
   
  const a={  
   id:++arrowId,  
+  uid:makeArrowUid(),
+  videoId:'',
   color:color,  
   start:{lng:start.lng,lat:start.lat},  
   tip:{lng:tip.lng,lat:tip.lat},  
@@ -732,19 +749,23 @@ function createArrow(color,start,tip,control,width,save,dashed){
  a.elHalo=sv('path',{fill:'none','stroke-linecap':'round','stroke-linejoin':'round'});  
  a.elLine=sv('path',{fill:'none','stroke-linecap':'round','stroke-linejoin':'round'});  
  a.elHead=sv('polygon',{});  
- a.elHit=sv('path',{'class':'arrow-hit'});  
+ a.elHit=sv('path',{'class':'arrow-hit'});
+  a.videoLabel=sv('text',{'class':'arrow-video-label','text-anchor':'middle'});
+  a.videoLabel.textContent='▶ ВИДЕО';  
  a.g.appendChild(a.elHalo);  
  a.g.appendChild(a.elLine);  
  a.g.appendChild(a.elHead);  
- a.g.appendChild(a.elHit);  
+ a.g.appendChild(a.elHit);
+  a.g.appendChild(a.videoLabel);  
  arrowSvg.insertBefore(a.g,tmpG);  
   
  a.hAnchor=makeHandle(a,'anchor');  
  a.hTip=makeHandle(a,'tip');  
   
- a.elHit.addEventListener('pointerdown',function(e){  
-  if(armedColor||READONLY)return;
+ a.elHit.addEventListener('pointerdown',function(e){
+  if(armedColor)return;
   if(filterOn()&&!isColorActive(a.color))return;
+  if(READONLY){if(a.videoId){e.preventDefault();e.stopPropagation();openArrowVideo(a);}return;}
   if(cutMode){e.preventDefault();e.stopPropagation();cutTap(a,e);return}
   e.preventDefault();
   e.stopPropagation();
@@ -799,7 +820,9 @@ function selectArrow(a){
   
  if(a){  
   document.getElementById('arrStyle').textContent=  
-   a.dashed?'СДЕЛАТЬ СПЛОШНОЙ':'СДЕЛАТЬ ПРЕРЫВИСТОЙ';  
+   a.dashed?'СДЕЛАТЬ СПЛОШНОЙ':'СДЕЛАТЬ ПРЕРЫВИСТОЙ';
+  const videoInput=document.getElementById('arrowYoutubeUrl');
+  if(videoInput)videoInput.value=a.videoId?'https://youtu.be/'+a.videoId:'';  
   setStatus('Стрелка выбрана. Перетаскивай белую точку для изменения изгиба. Кнопки ＋ и − меняют количество точек изгиба.');  
  }  
  updateColorButtons();  
@@ -864,7 +887,12 @@ function renderArrows(){
   a.elHead.setAttribute('opacity',String(opacity));  
   
   a.elHit.setAttribute('d',g.d);  
-  a.elHit.style.pointerEvents=(armedColor||!visible)?'none':'stroke';  
+  a.elHit.style.pointerEvents=(armedColor||!visible)?'none':'stroke';
+  if(a.videoLabel){
+   a.videoLabel.setAttribute('x',String((g.s.x+g.t.x)/2));
+   a.videoLabel.setAttribute('y',String((g.s.y+g.t.y)/2-12));
+   a.videoLabel.style.display=(a.videoId&&visible)?'':'none';
+  }  
   
   const show=(a===selected&&!armedColor&&visible);  
   if(show){  
@@ -902,7 +930,7 @@ order.forEach(a=>arrowSvg.insertBefore(a.g,tmpG));
 }
   
  if(cutFirst){const pr=project(cutFirst.ll),cm=cutMarkEl();cm.setAttribute('cx',pr.x);cm.setAttribute('cy',pr.y);cm.style.display='';}else if(_cutMark){_cutMark.style.display='none';}
- if(drawingArrow){
+if(drawingArrow){
   const g=geom(drawingArrow.start,drawingArrow.tip,[],3);  
   const col=colorOf(drawingArrow.color);  
   tmpLine.setAttribute('d',g.d);  
@@ -1932,6 +1960,49 @@ document.querySelectorAll('.filter-color').forEach(button=>{
  });  
 });  
   
+/* YOUTUBE: видео открывается поверх карты, не закрывая приложение */
+function makeArrowUid(){
+ try{return 'ar_'+crypto.randomUUID();}catch(e){return 'ar_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,12);}
+}
+function youtubeVideoId(value){
+ const v=String(value||'').trim();
+ if(/^[A-Za-z0-9_-]{11}$/.test(v))return v;
+ try{
+  const u=new URL(v);let id='';
+  if(u.hostname==='youtu.be'||u.hostname.endsWith('.youtu.be'))id=u.pathname.split('/').filter(Boolean)[0]||'';
+  else if(u.hostname==='youtube.com'||u.hostname.endsWith('.youtube.com')){
+   id=u.searchParams.get('v')||'';
+   if(!id){const m=u.pathname.match(/^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})/);if(m)id=m[1];}
+  }
+  return /^[A-Za-z0-9_-]{11}$/.test(id)?id:'';
+ }catch(e){return '';}
+}
+function openArrowVideo(a){
+ if(!a||!a.videoId)return;
+ const screen=document.getElementById('ytVideoScreen'),frame=document.getElementById('ytVideoFrame');
+ frame.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(a.videoId)+'?autoplay=1&playsinline=1&rel=0';
+ screen.style.display='flex';screen.setAttribute('aria-hidden','false');
+}
+function closeArrowVideo(){
+ const screen=document.getElementById('ytVideoScreen'),frame=document.getElementById('ytVideoFrame');
+ frame.src='';screen.style.display='none';screen.setAttribute('aria-hidden','true');
+}
+document.getElementById('ytVideoClose').addEventListener('click',closeArrowVideo);
+document.getElementById('ytVideoScreen').addEventListener('click',function(e){if(e.target===this)closeArrowVideo();});
+document.getElementById('arrowYoutubeSave').addEventListener('click',function(){
+ if(READONLY||!selected){setStatus('Сначала выбери стрелку.');return;}
+ const id=youtubeVideoId(document.getElementById('arrowYoutubeUrl').value);
+ if(!id){setStatus('Вставь правильную ссылку YouTube или короткий ID видео.');return;}
+ selected.videoId=id;saveArrows();renderArrows();
+ document.getElementById('arrowYoutubeUrl').value='https://youtu.be/'+id;
+ setStatus('Видео прикреплено к стрелке. Сохраняем на сервере…');
+});
+document.getElementById('arrowYoutubeRemove').addEventListener('click',function(){
+ if(READONLY||!selected)return;
+ selected.videoId='';document.getElementById('arrowYoutubeUrl').value='';saveArrows();renderArrows();
+ setStatus('Видео отвязано от стрелки.');
+});
+
 /* СВЯЗЬ С СЕРВЕРОМ */
 function queueSave(){
  clearTimeout(saveTimer);
