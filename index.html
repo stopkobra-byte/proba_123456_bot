@@ -223,7 +223,7 @@ body.armed .icon-resize,body.armed-icon .icon-resize{display:none!important}
 body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
 
 /* GRODNO TAKT: единая кнопка панорамы для администратора и обычного пользователя */
-#panoramaOpen{position:fixed!important;z-index:9000!important;left:auto!important;right:16px!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;transform:none;display:flex!important;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:9px 16px;border:1px solid rgba(255,255,255,.78);border-radius:16px;background:linear-gradient(135deg,#123b62 0%,#0878ed 100%);color:#fff;font-size:13px;font-weight:800;letter-spacing:.25px;box-shadow:0 4px 14px #0007,inset 0 1px 0 #ffffff35;backdrop-filter:blur(10px);touch-action:manipulation;white-space:nowrap}
+#panoramaOpen{position:fixed!important;z-index:9000!important;left:50%!important;right:auto!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;transform:translateX(-50%);display:flex!important;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 15px;border:1px solid rgba(255,255,255,.82);border-radius:15px;background:linear-gradient(135deg,#123b62 0%,#0878ed 100%);color:#fff;font-size:13px;font-weight:800;letter-spacing:.25px;box-shadow:0 4px 14px #0007,inset 0 1px 0 #ffffff35;backdrop-filter:blur(10px);touch-action:manipulation;white-space:nowrap}
 #panoramaOpen .panorama-open-icon{width:25px;height:25px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#ffffff20;border:1px solid #ffffff65;font-size:17px;line-height:1}
 #panoramaOpen:active{transform:scale(.97)}
 #panoramaScreen{position:fixed;inset:0;z-index:20000;background:#080b10;display:none;flex-direction:column;color:#fff;font-family:Arial,sans-serif}
@@ -233,7 +233,7 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
 #panoramaClose{border:0;background:transparent;color:#fff;font-size:32px;line-height:1;padding:3px 5px}
 #panoramaPlayer{position:relative;flex:1;min-height:0;width:100%;background:#151a20;overflow:hidden}
 #panoramaMessage{position:absolute;z-index:3;left:16px;right:16px;top:50%;transform:translateY(-50%);text-align:center;color:#fff;font-size:16px;line-height:1.45;background:#111d;padding:16px;border-radius:12px;pointer-events:none}
-@media(max-width:420px){#panoramaOpen{right:12px!important;bottom:calc(76px + env(safe-area-inset-bottom))!important;padding:8px 13px;min-height:43px;font-size:12px;border-radius:14px}#panoramaHeader{padding:0 8px}#panoramaBack{padding:11px 10px;font-size:13px}}
+@media(max-width:420px){#panoramaOpen{left:50%!important;right:auto!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;transform:translateX(-50%);padding:7px 12px;min-height:41px;font-size:12px;border-radius:14px}#panoramaHeader{padding:0 8px}#panoramaBack{padding:11px 10px;font-size:13px}}
 
 </style>  
 </head>  <body>
