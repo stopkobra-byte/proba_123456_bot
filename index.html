@@ -222,8 +222,9 @@ body.armed .icon-resize,body.armed-icon .icon-resize{display:none!important}
 .icon-rotate::after{content:'';position:absolute;inset:-14px;border-radius:50%}
 body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
 
-/* GRODNO TAKT: отдельный экран панорам Яндекса */
-#panoramaOpen{position:fixed;z-index:5000;right:14px;bottom:18px;border:2px solid #fff;border-radius:16px;background:#111;color:#fff;padding:14px 19px;font-size:17px;font-weight:800;box-shadow:0 3px 14px #0009;display:flex;align-items:center;gap:9px;touch-action:manipulation}
+/* GRODNO TAKT: единая кнопка панорамы для администратора и обычного пользователя */
+#panoramaOpen{position:fixed!important;z-index:9000!important;left:auto!important;right:16px!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;transform:none;display:flex!important;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:9px 16px;border:1px solid rgba(255,255,255,.78);border-radius:16px;background:linear-gradient(135deg,#123b62 0%,#0878ed 100%);color:#fff;font-size:13px;font-weight:800;letter-spacing:.25px;box-shadow:0 4px 14px #0007,inset 0 1px 0 #ffffff35;backdrop-filter:blur(10px);touch-action:manipulation;white-space:nowrap}
+#panoramaOpen .panorama-open-icon{width:25px;height:25px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#ffffff20;border:1px solid #ffffff65;font-size:17px;line-height:1}
 #panoramaOpen:active{transform:scale(.97)}
 #panoramaScreen{position:fixed;inset:0;z-index:20000;background:#080b10;display:none;flex-direction:column;color:#fff;font-family:Arial,sans-serif}
 #panoramaHeader{height:62px;min-height:62px;background:#080b10;display:flex;align-items:center;justify-content:space-between;padding:0 12px;gap:8px;border-bottom:1px solid #ffffff30}
@@ -232,7 +233,7 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
 #panoramaClose{border:0;background:transparent;color:#fff;font-size:32px;line-height:1;padding:3px 5px}
 #panoramaPlayer{position:relative;flex:1;min-height:0;width:100%;background:#151a20;overflow:hidden}
 #panoramaMessage{position:absolute;z-index:3;left:16px;right:16px;top:50%;transform:translateY(-50%);text-align:center;color:#fff;font-size:16px;line-height:1.45;background:#111d;padding:16px;border-radius:12px;pointer-events:none}
-@media(max-width:420px){#panoramaOpen{right:12px;bottom:16px;padding:12px 15px;font-size:15px}#panoramaHeader{padding:0 8px}#panoramaBack{padding:11px 10px;font-size:13px}}
+@media(max-width:420px){#panoramaOpen{right:12px!important;bottom:calc(76px + env(safe-area-inset-bottom))!important;padding:8px 13px;min-height:43px;font-size:12px;border-radius:14px}#panoramaHeader{padding:0 8px}#panoramaBack{padding:11px 10px;font-size:13px}}
 
 </style>  
 </head>  <body>
@@ -271,7 +272,7 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
 window.__statePromise=(function(){try{var t=window.Telegram&&window.Telegram.WebApp;if(!t||!t.initData)return null;return fetch("https://maloseltsy-api.stopkobra.workers.dev/api/state",{headers:{"Authorization":"tma "+t.initData}});}catch(e){return null}})();</script>  
 <div id="map"></div>
 
-<button id="panoramaOpen" type="button" aria-label="Открыть панораму"><span style="font-size:23px">◎</span> Панорама</button>
+<button id="panoramaOpen" type="button" aria-label="Открыть панораму"><span class="panorama-open-icon" aria-hidden="true">◎</span><span>ПАНОРАМА</span></button>
 <div id="panoramaScreen" aria-hidden="true">
  <div id="panoramaHeader">
   <div id="panoramaBrand">GRODNO TAKT</div>
@@ -2153,7 +2154,7 @@ const YANDEX_PANORAMA_API_KEY = 'ea6a19a5-98c1-4532-b4d0-826ba9f223ec';
    if(!ymaps.panorama||!ymaps.panorama.isSupported())throw new Error('Панорамы не поддерживаются этим браузером');
    const c=savedView.center;
    const m=document.getElementById('panoramaMessage');if(m)m.remove();
-   panoramaPlayer=await ymaps.panorama.createPlayer(playerBox,[c[1],c[0]],{direction:'auto'});
+   panoramaPlayer=await ymaps.panorama.createPlayer(playerBox,[c[1],c[0]],{direction:'auto',controls:['panoramaName']});
   }catch(err){message((err&&err.message)?err.message:'Не удалось открыть панораму. Проверьте ключ и доступность панорам в этой точке.');}
   finally{opening=false;}
  }
