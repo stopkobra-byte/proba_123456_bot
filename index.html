@@ -417,10 +417,11 @@ map.addControl(new maplibregl.NavigationControl(),'bottom-right');
 /* GPS пользователя: включается и выключается отдельной кнопкой */
 const gpsToggle=document.getElementById('gpsToggle');
 let gpsWatchId=null,gpsMarker=null,gpsActive=false,gpsFirstFix=true;
-let gpsCount=null,gpsTimer2=null,gpsTimer=null,gpsFallback=null,gpsSession=0;
+let gpsRewatch=null,gpsReload=null,gpsCount=null,gpsTimer2=null,gpsTimer=null,gpsFallback=null,gpsSession=0;
 function stopUserGPS(){
  gpsSession++;
- clearInterval(gpsCount);clearTimeout(gpsTimer2);
+ try{sessionStorage.removeItem('gps_auto');}catch(e){}
+ clearInterval(gpsCount);clearTimeout(gpsTimer2);clearInterval(gpsRewatch);clearTimeout(gpsReload);
  clearTimeout(gpsTimer);clearTimeout(gpsFallback);
  if(gpsWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(gpsWatchId);}
  gpsWatchId=null;gpsActive=false;gpsFirstFix=true;
@@ -444,7 +445,8 @@ function updateUserGPS(pos){
 }
 function gpsFix(pos){
  if(!gpsActive)return;
- clearTimeout(gpsTimer);clearTimeout(gpsFallback);clearInterval(gpsCount);
+ clearTimeout(gpsTimer);clearTimeout(gpsFallback);clearInterval(gpsCount);clearInterval(gpsRewatch);clearTimeout(gpsReload);
+ try{sessionStorage.removeItem('gps_auto');}catch(e){}
  updateUserGPS(pos);
  gpsToggle.textContent='⌖ GPS ВКЛ';
 }
@@ -454,6 +456,11 @@ function startUserGPS(){
  gpsActive=true;gpsFirstFix=true;
  const session=++gpsSession;
  const alive=()=>gpsActive&&session===gpsSession;
+ /* поиск завис: один раз перезагружаем приложение и ищем сами (только в режиме просмотра) */
+ gpsReload=setTimeout(function(){
+  if(!alive()||gpsMarker||document.hidden||typeof READONLY==='undefined'||!READONLY)return;
+  try{if(sessionStorage.getItem('gps_auto'))return;sessionStorage.setItem('gps_auto','1');location.reload();}catch(e){}
+ },15000);
  gpsToggle.classList.add('active');
  gpsToggle.setAttribute('aria-pressed','true');
  /* обратный отсчёт: сколько ещё ждать максимум */
@@ -481,7 +488,13 @@ function startUserGPS(){
  /* основной способ: геолокация телефона. Сначала быстрая по сети, затем точная по GPS */
  if(navigator.geolocation){
   navigator.geolocation.getCurrentPosition(function(p){if(alive()&&!gpsMarker)gpsFix(p);},function(){},{enableHighAccuracy:false,maximumAge:0,timeout:10000});
+  const watch=()=>{
+   if(gpsWatchId!==null)navigator.geolocation.clearWatch(gpsWatchId);
   gpsWatchId=navigator.geolocation.watchPosition(function(p){if(alive())gpsFix(p);},function(e){br=e.code===1?'нет доступа':e.code===2?'нет сигнала':'время вышло';},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+  };
+  watch();
+  /* пока точки нет, каждые 6 секунд запускаем слежение заново */
+  gpsRewatch=setInterval(function(){if(alive()&&!gpsMarker)watch();else clearInterval(gpsRewatch);},6000);
   viaTelegram();
  }else viaTelegram();
  gpsTimer=setTimeout(function(){
@@ -492,6 +505,9 @@ function startUserGPS(){
 }
 document.addEventListener('visibilitychange',function(){
  if(!document.hidden&&gpsActive&&!gpsMarker){stopUserGPS();startUserGPS();}
+});
+window.addEventListener('load',function(){
+ try{if(sessionStorage.getItem('gps_auto'))startUserGPS();}catch(e){}
 });
 gpsToggle.addEventListener('click',function(){
  if(gpsActive)stopUserGPS();else startUserGPS();
