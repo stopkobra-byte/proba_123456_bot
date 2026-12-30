@@ -465,6 +465,7 @@ function startBrowserGPS(){
 /* Геолокация через Telegram (Bot API 8.0 и новее) */
 function startTelegramGPS(lm,session){
  const alive=()=>gpsActive&&session===gpsSession;
+ let tries=0;
  function poll(){
   if(!alive())return;
   lm.getLocation(function(d){
@@ -473,7 +474,10 @@ function startTelegramGPS(lm,session){
    if(!lm.isAccessGranted){
     stopUserGPS();
     alert('Нет доступа к местоположению. Нажмите GPS ещё раз и разрешите доступ в настройках.');
-   }else if(!gpsMarker){clearTimeout(gpsTimer);gpsRetry=poll;} /* GPS выключен: ждём без своего окна */
+   }else if(!gpsMarker){clearTimeout(gpsTimer);
+    /* первый ответ бывает пустым: повторяем сами, потом ждём возвращения */
+    if(++tries<=2){gpsTimer=setTimeout(poll,tries*2000);}else{tries=0;gpsRetry=poll;}
+   }
    else{gpsTimer=setTimeout(poll,3000);}
   });
  }
@@ -499,7 +503,8 @@ function startUserGPS(){
  if(lm)startTelegramGPS(lm,session);else startBrowserGPS();
 }
 gpsToggle.addEventListener('click',function(){
- if(gpsActive)stopUserGPS();else startUserGPS();
+ if(gpsActive&&gpsRetry)gpsResume(); /* ждём: одно нажатие повторяет поиск */
+ else if(gpsActive)stopUserGPS();else startUserGPS();
 });
   
 /* ТЕРРИТОРИЯ */  
