@@ -39,6 +39,9 @@ body.readonly #bottomMapActions{display:flex}
 /* обычный пользователь: стрелки и знаки не мешают двигать и увеличивать карту */
 body.readonly .arrow-hit,body.readonly .map-icon,body.readonly .arrow-handle{pointer-events:none!important}
 body.readonly.probe .arrow-hit{pointer-events:stroke!important}
+/* одна цветная панель (справа) и точки вместо стрелок издалека */
+body.readonly #quickArrows{display:none!important}
+body.readonly.far #arrowSvg,body.readonly.far .map-icon{visibility:hidden!important}
 .gps-user-dot{width:20px;height:20px;border:3px solid #fff;border-radius:50%;background:#1677ff;box-shadow:0 0 0 7px #1677ff35,0 2px 8px #0009}
 
 #gate{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;background:rgba(10,10,10,.96);color:#fff;font-family:system-ui,sans-serif;padding:20px;box-sizing:border-box}
@@ -930,7 +933,22 @@ function selectArrow(a){
 }  
   
 /* ОТРИСОВКА */  
-function renderArrows(){  
+let farKey='';
+function overview(){
+ const far=READONLY&&map.getZoom()<15.5;
+ document.body.classList.toggle('far',far);
+ const list=far?arrows.filter(a=>isColorActive(a.color)):[];
+ const key=far+':'+list.length+':'+Array.from(activeColors).join();
+ if(key===farKey)return;
+ const data={type:'FeatureCollection',features:list.map(a=>({type:'Feature',properties:{c:colorOf(a.color)},geometry:{type:'Point',coordinates:maplibregl.LngLat.convert(a.start).toArray()}}))};
+ try{
+  if(map.getSource('far'))map.getSource('far').setData(data);
+  else{map.addSource('far',{type:'geojson',data:data});map.addLayer({id:'far',type:'circle',source:'far',paint:{'circle-radius':5,'circle-color':['get','c'],'circle-stroke-width':1.5,'circle-stroke-color':'#fff'}});}
+  farKey=key;
+ }catch(e){}
+}
+function renderArrows(){
+ overview();  
  const vw=window.innerWidth,vh=window.innerHeight,mg=150;
  arrows.forEach(a=>{  
   /* стрелки далеко за экраном не рисуем — карта двигается плавнее */
@@ -956,8 +974,8 @@ function renderArrows(){
   syncArrowHandles(a);  
   
   const g=geom(a.start,a.tip,a.controls,a.width);  
-  const col=colorOf(a.color);  
-  const dash=a.dashed?'10 8':'none';  
+  const col=colorOf(a.color);
+   const dash=a.dashed?'10 8':'none';  
   const visible=isColorActive(a.color);  
   const opacity=1;  
   a.g.style.display=visible?'':'none';
