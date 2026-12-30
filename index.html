@@ -417,9 +417,10 @@ map.addControl(new maplibregl.NavigationControl(),'bottom-right');
 /* GPS пользователя: включается и выключается отдельной кнопкой */
 const gpsToggle=document.getElementById('gpsToggle');
 let gpsWatchId=null,gpsMarker=null,gpsActive=false,gpsFirstFix=true;
-let gpsRewatch=null,gpsReload=null,gpsCount=null,gpsTimer2=null,gpsTimer=null,gpsFallback=null,gpsSession=0;
+let gpsNet=null,gpsRewatch=null,gpsReload=null,gpsCount=null,gpsTimer2=null,gpsTimer=null,gpsFallback=null,gpsSession=0;
 function stopUserGPS(){
  gpsSession++;
+ if(gpsNet!==null&&navigator.geolocation){navigator.geolocation.clearWatch(gpsNet);gpsNet=null;}
  try{sessionStorage.removeItem('gps_auto');}catch(e){}
  clearInterval(gpsCount);clearTimeout(gpsTimer2);clearInterval(gpsRewatch);clearTimeout(gpsReload);
  clearTimeout(gpsTimer);clearTimeout(gpsFallback);
@@ -488,8 +489,8 @@ function startUserGPS(){
   gpsWatchId=navigator.geolocation.watchPosition(function(p){if(alive())gpsFix(p);},function(e){br=e.code===1?'нет доступа':e.code===2?'нет сигнала':'время вышло';},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
   };
   watch();
-  /* пока точки нет, каждые 6 секунд запускаем слежение заново */
-  gpsRewatch=setInterval(function(){if(alive()&&!gpsMarker)watch();else clearInterval(gpsRewatch);},6000);
+  /* второе слежение по Wi-Fi и вышкам: обычно отвечает быстрее спутников */
+  gpsNet=navigator.geolocation.watchPosition(function(p){if(alive()&&!gpsMarker)gpsFix(p);},function(){},{enableHighAccuracy:false,maximumAge:0});
   viaTelegram();
  }else viaTelegram();
  gpsTimer=setTimeout(function(){
