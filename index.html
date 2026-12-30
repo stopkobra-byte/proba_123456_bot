@@ -449,6 +449,8 @@ function gpsFix(pos){
  gpsToggle.textContent='⌖ GPS ВКЛ';
 }
 function startUserGPS(){
+ const w=window.Telegram&&window.Telegram.WebApp,m=w&&w.initData?w.LocationManager:null;
+ if(m&&m.isInited&&m.isAccessRequested&&!m.isAccessGranted){m.openSettings();return;}
  gpsActive=true;gpsFirstFix=true;
  const session=++gpsSession;
  const alive=()=>gpsActive&&session===gpsSession;
@@ -460,28 +462,32 @@ function startUserGPS(){
  tick();clearInterval(gpsCount);gpsCount=setInterval(tick,250);
  const t=window.Telegram&&window.Telegram.WebApp;
  const lm=t&&t.initData&&t.isVersionAtLeast&&t.isVersionAtLeast('8.0')?t.LocationManager:null;
- let asked=false;
+ let asked=false,tries=0,tg=lm?'нет ответа':'недоступна',br='нет ответа';
  /* запасной способ: один запрос через Telegram, без повторов (чтобы окно не всплывало снова) */
  function viaTelegram(){
   if(!alive()||gpsMarker||asked||!lm)return;
   asked=true;
   const get=()=>{if(!alive()||gpsMarker||!lm.isLocationAvailable)return;try{lm.getLocation(function(d){
-   if(!alive()||!d)return;
+   if(!alive())return;
+   if(!d){tg='пустой ответ';
+    if(lm.isAccessRequested&&!lm.isAccessGranted){tg='нет доступа';return;}
+    /* повторяем: GPS могли только что включить */
+    if(++tries<=5){clearTimeout(gpsTimer2);gpsTimer2=setTimeout(get,2000+tries*2000);}return;}
    gpsFix({coords:{latitude:d.latitude,longitude:d.longitude}});
    (function poll(){gpsTimer=setTimeout(function(){if(alive())lm.getLocation(function(n){if(!alive())return;if(n)gpsFix({coords:{latitude:n.latitude,longitude:n.longitude}});poll();});},3000);})();
-  });}catch(e){gpsTimer2=setTimeout(get,500);}};
+  });}catch(e){tg='запрос не отвечает';if(++tries<=5){clearTimeout(gpsTimer2);gpsTimer2=setTimeout(get,2000);}}};
   if(lm.isInited)get();else lm.init(get);
  }
  /* основной способ: геолокация телефона. Сначала быстрая по сети, затем точная по GPS */
  if(navigator.geolocation){
   navigator.geolocation.getCurrentPosition(function(p){if(alive()&&!gpsMarker)gpsFix(p);},function(){},{enableHighAccuracy:false,maximumAge:0,timeout:10000});
-  gpsWatchId=navigator.geolocation.watchPosition(function(p){if(alive())gpsFix(p);},function(e){if(e.code===1)viaTelegram();},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+  gpsWatchId=navigator.geolocation.watchPosition(function(p){if(alive())gpsFix(p);},function(e){br=e.code===1?'нет доступа':e.code===2?'нет сигнала':'время вышло';},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
   viaTelegram();
  }else viaTelegram();
  gpsTimer=setTimeout(function(){
   if(!alive()||gpsMarker)return;
   stopUserGPS();
-  alert('Место не найдено. Проверьте: «Местоположение» включено, а у Telegram есть разрешение на точное местоположение.');
+  alert('Место не найдено. Проверьте: «Местоположение» включено, а у Telegram есть разрешение на точное местоположение.\n\nТелефон: '+br+'\nTelegram: '+tg);
  },45000);
 }
 document.addEventListener('visibilitychange',function(){
