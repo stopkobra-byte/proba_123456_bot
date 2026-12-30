@@ -456,11 +456,6 @@ function startUserGPS(){
  gpsActive=true;gpsFirstFix=true;
  const session=++gpsSession;
  const alive=()=>gpsActive&&session===gpsSession;
- /* поиск завис: один раз перезагружаем приложение и ищем сами (только в режиме просмотра) */
- gpsReload=setTimeout(function(){
-  if(!alive()||gpsMarker||document.hidden||typeof READONLY==='undefined'||!READONLY)return;
-  try{if(sessionStorage.getItem('gps_auto'))return;sessionStorage.setItem('gps_auto','1');location.reload();}catch(e){}
- },15000);
  gpsToggle.classList.add('active');
  gpsToggle.setAttribute('aria-pressed','true');
  /* обратный отсчёт: сколько ещё ждать максимум */
@@ -505,9 +500,6 @@ function startUserGPS(){
 }
 document.addEventListener('visibilitychange',function(){
  if(!document.hidden&&gpsActive&&!gpsMarker){stopUserGPS();startUserGPS();}
-});
-window.addEventListener('load',function(){
- try{if(sessionStorage.getItem('gps_auto'))startUserGPS();}catch(e){}
 });
 gpsToggle.addEventListener('click',function(){
  if(gpsActive)stopUserGPS();else startUserGPS();
