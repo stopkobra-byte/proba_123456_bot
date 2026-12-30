@@ -26,6 +26,12 @@ body.readonly #quickArrows .quick-all{display:flex!important}
 body.readonly #quickArrows .quick-color.active{outline:3px solid #fff;box-shadow:0 0 0 2px #172b3a,0 0 12px #fff}
 body.readonly #arrowFilters [data-color="red"],body.readonly #arrowFilters [data-color="white"]{display:none!important}
 
+/* GPS доступен только обычному пользователю */
+#gpsToggle{display:none;position:absolute;z-index:1200;right:12px;bottom:76px;min-width:76px;min-height:44px;padding:10px 13px;border:1px solid #ffffffaa;border-radius:12px;background:#172b3a;color:#fff;font-size:14px;font-weight:800;box-shadow:0 3px 12px #0008;align-items:center;justify-content:center}
+body.readonly #gpsToggle{display:flex}
+#gpsToggle.active{background:#159447;outline:2px solid #fff}
+.gps-user-dot{width:20px;height:20px;border:3px solid #fff;border-radius:50%;background:#1677ff;box-shadow:0 0 0 7px #1677ff35,0 2px 8px #0009}
+
 #gate{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;background:rgba(10,10,10,.96);color:#fff;font-family:system-ui,sans-serif;padding:20px;box-sizing:border-box}
 #gate .gbox{max-width:420px;width:100%;text-align:center}
 #gate .gtitle{font-size:24px;font-weight:700;margin-bottom:12px}
@@ -277,6 +283,7 @@ body.armed .icon-rotate,body.armed-icon .icon-rotate{display:none!important}
 <script>/* запрос карты начинается сразу, не дожидаясь загрузки карты */
 window.__statePromise=(function(){try{var t=window.Telegram&&window.Telegram.WebApp;if(!t||!t.initData)return null;return fetch("https://maloseltsy-api.stopkobra.workers.dev/api/state",{headers:{"Authorization":"tma "+t.initData}});}catch(e){return null}})();</script>  
 <div id="map"></div>
+<button id="gpsToggle" type="button" aria-pressed="false">⌖ GPS</button>
 
 <button id="panoramaOpen" type="button" aria-label="Открыть панораму"><span class="panorama-open-icon" aria-hidden="true">◎</span><span>ПАНОРАМА</span></button>
 <div id="panoramaScreen" aria-hidden="true">
@@ -403,6 +410,46 @@ const map=new maplibregl.Map({
  zoom:16,minZoom:5,maxZoom:23,pitch:0,bearing:0,maxPitch:60  
 });  
 map.addControl(new maplibregl.NavigationControl(),'bottom-right');  
+
+
+/* GPS пользователя: включается и выключается отдельной кнопкой */
+const gpsToggle=document.getElementById('gpsToggle');
+let gpsWatchId=null,gpsMarker=null,gpsActive=false,gpsFirstFix=true;
+function stopUserGPS(){
+ if(gpsWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(gpsWatchId);}
+ gpsWatchId=null;gpsActive=false;gpsFirstFix=true;
+ if(gpsMarker){gpsMarker.remove();gpsMarker=null;}
+ gpsToggle.classList.remove('active');
+ gpsToggle.setAttribute('aria-pressed','false');
+ gpsToggle.textContent='⌖ GPS';
+}
+function startUserGPS(){
+ if(!navigator.geolocation){alert('На этом устройстве геолокация недоступна.');return;}
+ gpsActive=true;gpsFirstFix=true;
+ gpsToggle.classList.add('active');
+ gpsToggle.setAttribute('aria-pressed','true');
+ gpsToggle.textContent='⌖ GPS ВКЛ';
+ gpsWatchId=navigator.geolocation.watchPosition(function(pos){
+  if(!gpsActive)return;
+  const lng=pos.coords.longitude,lat=pos.coords.latitude;
+  if(!Number.isFinite(lng)||!Number.isFinite(lat))return;
+  if(!gpsMarker){
+   const dot=document.createElement('div');dot.className='gps-user-dot';
+   gpsMarker=new maplibregl.Marker({element:dot,anchor:'center'}).setLngLat([lng,lat]).addTo(map);
+  }else{gpsMarker.setLngLat([lng,lat]);}
+  if(gpsFirstFix){
+   gpsFirstFix=false;
+   map.easeTo({center:[lng,lat],zoom:Math.max(map.getZoom(),17),duration:700});
+  }
+ },function(err){
+  stopUserGPS();
+  const message=err.code===1?'Разрешите доступ к местоположению в настройках телефона.':err.code===2?'Не удалось определить местоположение. Проверьте GPS телефона.':'Истекло время ожидания GPS. Попробуйте ещё раз.';
+  alert(message);
+ },{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
+}
+gpsToggle.addEventListener('click',function(){
+ if(gpsActive)stopUserGPS();else startUserGPS();
+});
   
 /* ТЕРРИТОРИЯ */  
 let drawing=false,finished=false,maskOn=true,mapReady=false,points=[];  
@@ -930,7 +977,7 @@ order.forEach(a=>arrowSvg.insertBefore(a.g,tmpG));
 }
   
  if(cutFirst){const pr=project(cutFirst.ll),cm=cutMarkEl();cm.setAttribute('cx',pr.x);cm.setAttribute('cy',pr.y);cm.style.display='';}else if(_cutMark){_cutMark.style.display='none';}
-if(drawingArrow){
+ if(drawingArrow){
   const g=geom(drawingArrow.start,drawingArrow.tip,[],3);  
   const col=colorOf(drawingArrow.color);  
   tmpLine.setAttribute('d',g.d);  
@@ -1093,8 +1140,8 @@ function setArmed(color){
   selected=null;  
   document.getElementById('arrDel').disabled=true;  
   document.getElementById('arrCtl').style.display='none';  
-  updateColorButtons();  
-  if(selectedIcon){selectedIcon=null;renderIcons();}
+  updateColorButtons();
+if(selectedIcon){selectedIcon=null;renderIcons();}
   setStatus('Выбрана новая стрелка: '+colorNames[color]+'. Протяни палец по карте.');  
  }else{  
   setStatus('Добавление выключено. Можно двигать карту и нажимать на стрелки.');  
