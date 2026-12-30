@@ -417,9 +417,10 @@ map.addControl(new maplibregl.NavigationControl(),'bottom-right');
 /* GPS пользователя: включается и выключается отдельной кнопкой */
 const gpsToggle=document.getElementById('gpsToggle');
 let gpsWatchId=null,gpsMarker=null,gpsActive=false,gpsFirstFix=true;
-let gpsTimer=null,gpsFallback=null,gpsSession=0;
+let gpsCount=null,gpsTimer2=null,gpsTimer=null,gpsFallback=null,gpsSession=0;
 function stopUserGPS(){
  gpsSession++;
+ clearInterval(gpsCount);clearTimeout(gpsTimer2);
  clearTimeout(gpsTimer);clearTimeout(gpsFallback);
  if(gpsWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(gpsWatchId);}
  gpsWatchId=null;gpsActive=false;gpsFirstFix=true;
@@ -443,7 +444,7 @@ function updateUserGPS(pos){
 }
 function gpsFix(pos){
  if(!gpsActive)return;
- clearTimeout(gpsTimer);clearTimeout(gpsFallback);
+ clearTimeout(gpsTimer);clearTimeout(gpsFallback);clearInterval(gpsCount);
  updateUserGPS(pos);
  gpsToggle.textContent='⌖ GPS ВКЛ';
 }
@@ -453,7 +454,10 @@ function startUserGPS(){
  const alive=()=>gpsActive&&session===gpsSession;
  gpsToggle.classList.add('active');
  gpsToggle.setAttribute('aria-pressed','true');
- gpsToggle.textContent='⌖ ПОИСК…';
+ /* обратный отсчёт: сколько ещё ждать максимум */
+ const until=Date.now()+45000;
+ const tick=()=>{gpsToggle.textContent='⌖ ПОИСК… '+Math.min(45,Math.floor((Date.now()-until+45000)/1000)+1);};
+ tick();clearInterval(gpsCount);gpsCount=setInterval(tick,250);
  const t=window.Telegram&&window.Telegram.WebApp;
  const lm=t&&t.initData&&t.isVersionAtLeast&&t.isVersionAtLeast('8.0')?t.LocationManager:null;
  let asked=false;
@@ -461,18 +465,18 @@ function startUserGPS(){
  function viaTelegram(){
   if(!alive()||gpsMarker||asked||!lm)return;
   asked=true;
-  const get=()=>{if(!alive()||gpsMarker||!lm.isLocationAvailable)return;lm.getLocation(function(d){
+  const get=()=>{if(!alive()||gpsMarker||!lm.isLocationAvailable)return;try{lm.getLocation(function(d){
    if(!alive()||!d)return;
    gpsFix({coords:{latitude:d.latitude,longitude:d.longitude}});
    (function poll(){gpsTimer=setTimeout(function(){if(alive())lm.getLocation(function(n){if(!alive())return;if(n)gpsFix({coords:{latitude:n.latitude,longitude:n.longitude}});poll();});},3000);})();
-  });};
+  });}catch(e){gpsTimer2=setTimeout(get,500);}};
   if(lm.isInited)get();else lm.init(get);
  }
  /* основной способ: геолокация телефона. Сначала быстрая по сети, затем точная по GPS */
  if(navigator.geolocation){
   navigator.geolocation.getCurrentPosition(function(p){if(alive()&&!gpsMarker)gpsFix(p);},function(){},{enableHighAccuracy:false,maximumAge:0,timeout:10000});
   gpsWatchId=navigator.geolocation.watchPosition(function(p){if(alive())gpsFix(p);},function(e){if(e.code===1)viaTelegram();},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
-  gpsFallback=setTimeout(viaTelegram,3000);
+  viaTelegram();
  }else viaTelegram();
  gpsTimer=setTimeout(function(){
   if(!alive()||gpsMarker)return;
