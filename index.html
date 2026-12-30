@@ -417,7 +417,10 @@ map.addControl(new maplibregl.NavigationControl(),'bottom-right');
 /* GPS пользователя: включается и выключается отдельной кнопкой */
 const gpsToggle=document.getElementById('gpsToggle');
 let gpsWatchId=null,gpsMarker=null,gpsActive=false,gpsFirstFix=true;
+let gpsTimer=null,gpsSession=0;
 function stopUserGPS(){
+ gpsSession++;
+ clearTimeout(gpsTimer);
  if(gpsWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(gpsWatchId);}
  gpsWatchId=null;gpsActive=false;gpsFirstFix=true;
  if(gpsMarker){gpsMarker.remove();gpsMarker=null;}
@@ -438,32 +441,57 @@ function updateUserGPS(pos){
   map.easeTo({center:[lng,lat],zoom:Math.max(map.getZoom(),17),duration:700});
  }
 }
-function gpsError(err){
+function gpsFail(message){stopUserGPS();alert(message);}
+function gpsFix(pos){
  if(!gpsActive)return;
- stopUserGPS();
- const message=err.code===1
-  ?'Доступ к геолокации запрещён. Разрешите местоположение для Telegram или браузера в настройках Android.'
-  :err.code===2
-   ?'Телефон не передаёт местоположение. Включите службу «Местоположение» (GPS) в быстрых настройках Android и попробуйте снова.'
-   :'Не удалось получить координаты вовремя. Включите геолокацию и попробуйте ещё раз.';
- alert(message);
+ clearTimeout(gpsTimer);
+ updateUserGPS(pos);
+ gpsToggle.textContent='⌖ GPS ВКЛ';
+}
+/* Обычная геолокация браузера (если Telegram свою не даёт) */
+function startBrowserGPS(){
+ if(!navigator.geolocation){gpsFail('Геолокация недоступна. Обновите Telegram.');return;}
+ gpsWatchId=navigator.geolocation.watchPosition(gpsFix,function(err){
+  if(!gpsActive)return;
+  if(err.code===1)gpsFail('Доступ к геолокации запрещён. Настройки телефона → Приложения → Telegram → Разрешения → Местоположение.');
+  else if(!gpsMarker)gpsFail('Не удалось определить место. Включите «Местоположение» на телефоне и попробуйте снова.');
+ },{enableHighAccuracy:true,maximumAge:2000,timeout:30000});
+}
+/* Геолокация через Telegram (Bot API 8.0 и новее) */
+function startTelegramGPS(lm,session){
+ const alive=()=>gpsActive&&session===gpsSession;
+ function poll(){
+  if(!alive())return;
+  lm.getLocation(function(d){
+   if(!alive())return;
+   if(d){gpsFix({coords:{latitude:d.latitude,longitude:d.longitude}});gpsTimer=setTimeout(poll,3000);return;}
+   if(!lm.isAccessGranted){
+    stopUserGPS();
+    alert('Нет доступа к местоположению. Нажмите GPS ещё раз и разрешите доступ в настройках.');
+   }else if(!gpsMarker){gpsFail('Не удалось определить место. Включите «Местоположение» на телефоне и попробуйте снова.');}
+   else{gpsTimer=setTimeout(poll,3000);}
+  });
+ }
+ function ready(){
+  if(!alive())return;
+  if(!lm.isLocationAvailable){clearTimeout(gpsTimer);startBrowserGPS();return;}
+  poll();
+ }
+ if(lm.isInited)ready();else lm.init(ready);
 }
 function startUserGPS(){
- if(!navigator.geolocation){alert('Геолокация недоступна в этом браузере. Откройте приложение через Telegram или браузер с поддержкой геолокации.');return;}
- if(!window.isSecureContext){alert('Для GPS требуется защищённое HTTPS-соединение.');return;}
+ const t=window.Telegram&&window.Telegram.WebApp;
+ const lm=t&&t.initData&&t.isVersionAtLeast&&t.isVersionAtLeast('8.0')?t.LocationManager:null;
+ /* доступ раньше отклонён: открываем настройки (только по нажатию) */
+ if(lm&&lm.isInited&&lm.isAccessRequested&&!lm.isAccessGranted){lm.openSettings();return;}
  gpsActive=true;gpsFirstFix=true;
+ const session=++gpsSession;
  gpsToggle.classList.add('active');
  gpsToggle.setAttribute('aria-pressed','true');
  gpsToggle.textContent='⌖ ПОИСК…';
- /* Сначала получаем первую координату — только после этого запускаем постоянное отслеживание. */
- navigator.geolocation.getCurrentPosition(function(pos){
-  if(!gpsActive)return;
-  updateUserGPS(pos);
-  gpsToggle.textContent='⌖ GPS ВКЛ';
-  gpsWatchId=navigator.geolocation.watchPosition(updateUserGPS,gpsError,{
-   enableHighAccuracy:true,maximumAge:2000,timeout:30000
-  });
- },gpsError,{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+ /* чтобы кнопка не зависала на «ПОИСК» */
+ gpsTimer=setTimeout(function(){if(gpsActive&&session===gpsSession&&!gpsMarker)gpsFail('Место не найдено. Проверьте, что на телефоне включено «Местоположение» и Telegram разрешён доступ к нему.');},40000);
+ if(lm)startTelegramGPS(lm,session);else startBrowserGPS();
 }
 gpsToggle.addEventListener('click',function(){
  if(gpsActive)stopUserGPS();else startUserGPS();
