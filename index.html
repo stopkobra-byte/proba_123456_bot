@@ -34,6 +34,8 @@ body.readonly #bottomMapActions{display:flex}
 #bottomMapActions #panoramaOpen{background:linear-gradient(135deg,#123b62 0%,#0878ed 100%);letter-spacing:.1px}
 #bottomMapActions #panoramaOpen .panorama-open-icon{width:23px;height:23px;flex:0 0 23px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#ffffff20;border:1px solid #ffffff65;font-size:16px;line-height:1}
 #bottomMapActions button:active{transform:scale(.97)!important}
+#bottomMapActions #gpsToggle.retry{animation:gpsBlink .8s ease-in-out infinite}
+@keyframes gpsBlink{50%{opacity:.35;box-shadow:0 0 0 6px #ffc107}}
 .gps-user-dot{width:20px;height:20px;border:3px solid #fff;border-radius:50%;background:#1677ff;box-shadow:0 0 0 7px #1677ff35,0 2px 8px #0009}
 
 #gate{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;background:rgba(10,10,10,.96);color:#fff;font-family:system-ui,sans-serif;padding:20px;box-sizing:border-box}
@@ -417,13 +419,10 @@ map.addControl(new maplibregl.NavigationControl(),'bottom-right');
 /* GPS пользователя: включается и выключается отдельной кнопкой */
 const gpsToggle=document.getElementById('gpsToggle');
 let gpsWatchId=null,gpsMarker=null,gpsActive=false,gpsFirstFix=true;
-let gpsNet=null,gpsRewatch=null,gpsReload=null,gpsCount=null,gpsTimer2=null,gpsTimer=null,gpsFallback=null,gpsSession=0;
+let gpsTimer=null,gpsSession=0;
 function stopUserGPS(){
  gpsSession++;
- if(gpsNet!==null&&navigator.geolocation){navigator.geolocation.clearWatch(gpsNet);gpsNet=null;}
- try{sessionStorage.removeItem('gps_auto');}catch(e){}
- clearInterval(gpsCount);clearTimeout(gpsTimer2);clearInterval(gpsRewatch);clearTimeout(gpsReload);
- clearTimeout(gpsTimer);clearTimeout(gpsFallback);
+ clearTimeout(gpsTimer);
  if(gpsWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(gpsWatchId);}
  gpsWatchId=null;gpsActive=false;gpsFirstFix=true;
  if(gpsMarker){gpsMarker.remove();gpsMarker=null;}
@@ -444,64 +443,59 @@ function updateUserGPS(pos){
   map.easeTo({center:[lng,lat],zoom:Math.max(map.getZoom(),17),duration:700});
  }
 }
+function gpsFail(message){stopUserGPS();alert(message);}
 function gpsFix(pos){
  if(!gpsActive)return;
- clearTimeout(gpsTimer);clearTimeout(gpsFallback);clearInterval(gpsCount);clearInterval(gpsRewatch);clearTimeout(gpsReload);
- try{sessionStorage.removeItem('gps_auto');}catch(e){}
+ clearTimeout(gpsTimer);
  updateUserGPS(pos);
  gpsToggle.textContent='⌖ GPS ВКЛ';
 }
-function startUserGPS(){
- const w=window.Telegram&&window.Telegram.WebApp,m=w&&w.initData?w.LocationManager:null;
- if(m&&m.isInited&&m.isAccessRequested&&!m.isAccessGranted){m.openSettings();return;}
- gpsActive=true;gpsFirstFix=true;
- const session=++gpsSession;
+/* Обычная геолокация браузера (если Telegram свою не даёт) */
+function startBrowserGPS(){
+ if(!navigator.geolocation){gpsFail('Геолокация недоступна. Обновите Telegram.');return;}
+ gpsWatchId=navigator.geolocation.watchPosition(gpsFix,function(err){
+  if(!gpsActive)return;
+  if(err.code===1)gpsFail('Доступ к геолокации запрещён. Настройки телефона → Приложения → Telegram → Разрешения → Местоположение.');
+  else if(!gpsMarker)gpsFail('Не удалось определить место. Включите «Местоположение» на телефоне и попробуйте снова.');
+ },{enableHighAccuracy:true,maximumAge:2000,timeout:30000});
+}
+/* Геолокация через Telegram (Bot API 8.0 и новее) */
+function startTelegramGPS(lm,session){
  const alive=()=>gpsActive&&session===gpsSession;
- gpsToggle.classList.add('active');
- gpsToggle.setAttribute('aria-pressed','true');
- /* обратный отсчёт: сколько ещё ждать максимум */
- const until=Date.now()+45000;
- const tick=()=>{gpsToggle.textContent='⌖ ПОИСК… '+Math.min(45,Math.floor((Date.now()-until+45000)/1000)+1);};
- tick();clearInterval(gpsCount);gpsCount=setInterval(tick,250);
+ function poll(){
+  if(!alive())return;
+  lm.getLocation(function(d){
+   if(!alive())return;
+   if(d){gpsFix({coords:{latitude:d.latitude,longitude:d.longitude}});gpsTimer=setTimeout(poll,3000);return;}
+   if(!lm.isAccessGranted){
+    stopUserGPS();
+    alert('Нет доступа к местоположению. Нажмите GPS ещё раз и разрешите доступ в настройках.');
+   }else if(!gpsMarker){stopUserGPS();gpsToggle.textContent='НАЖМИТЕ ЕЩЁ';gpsToggle.classList.add('retry');} /* без окна: кнопка сразу готова к новому нажатию */
+   else{gpsTimer=setTimeout(poll,3000);}
+  });
+ }
+ function ready(){
+  if(!alive())return;
+  if(!lm.isLocationAvailable){clearTimeout(gpsTimer);startBrowserGPS();return;}
+  poll();
+ }
+ if(lm.isInited)ready();else lm.init(ready);
+}
+function startUserGPS(){
+ gpsToggle.classList.remove('retry');
  const t=window.Telegram&&window.Telegram.WebApp;
  const lm=t&&t.initData&&t.isVersionAtLeast&&t.isVersionAtLeast('8.0')?t.LocationManager:null;
- let asked=false,tries=0,tg=lm?'нет ответа':'недоступна',br='нет ответа';
- /* запасной способ: один запрос через Telegram, без повторов (чтобы окно не всплывало снова) */
- function viaTelegram(){
-  if(!alive()||gpsMarker||asked||!lm)return;
-  asked=true;
-  const get=()=>{if(!alive()||gpsMarker||!lm.isLocationAvailable)return;try{lm.getLocation(function(d){
-   if(!alive())return;
-   if(!d){tg='пустой ответ';
-    if(lm.isAccessRequested&&!lm.isAccessGranted){tg='нет доступа';return;}
-    /* повторяем: GPS могли только что включить */
-    if(++tries<=5){clearTimeout(gpsTimer2);gpsTimer2=setTimeout(get,2000+tries*2000);}return;}
-   gpsFix({coords:{latitude:d.latitude,longitude:d.longitude}});
-   (function poll(){gpsTimer=setTimeout(function(){if(alive())lm.getLocation(function(n){if(!alive())return;if(n)gpsFix({coords:{latitude:n.latitude,longitude:n.longitude}});poll();});},3000);})();
-  });}catch(e){tg='запрос не отвечает';if(++tries<=5){clearTimeout(gpsTimer2);gpsTimer2=setTimeout(get,2000);}}};
-  if(lm.isInited)get();else lm.init(get);
- }
- /* основной способ: геолокация телефона. Сначала быстрая по сети, затем точная по GPS */
- if(navigator.geolocation){
-  navigator.geolocation.getCurrentPosition(function(p){if(alive()&&!gpsMarker)gpsFix(p);},function(){},{enableHighAccuracy:false,maximumAge:0,timeout:10000});
-  const watch=()=>{
-   if(gpsWatchId!==null)navigator.geolocation.clearWatch(gpsWatchId);
-  gpsWatchId=navigator.geolocation.watchPosition(function(p){if(alive())gpsFix(p);},function(e){br=e.code===1?'нет доступа':e.code===2?'нет сигнала':'время вышло';},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
-  };
-  watch();
-  /* второе слежение по Wi-Fi и вышкам: обычно отвечает быстрее спутников */
-  gpsNet=navigator.geolocation.watchPosition(function(p){if(alive()&&!gpsMarker)gpsFix(p);},function(){},{enableHighAccuracy:false,maximumAge:0});
-  viaTelegram();
- }else viaTelegram();
- gpsTimer=setTimeout(function(){
-  if(!alive()||gpsMarker)return;
-  stopUserGPS();
-  alert('Место не найдено. Проверьте: «Местоположение» включено, а у Telegram есть разрешение на точное местоположение.\n\nТелефон: '+br+'\nTelegram: '+tg);
- },45000);
+ /* доступ раньше отклонён: открываем настройки (только по нажатию) */
+ if(lm&&lm.isInited&&lm.isAccessRequested&&!lm.isAccessGranted){lm.openSettings();return;}
+ gpsActive=true;gpsFirstFix=true;
+ const session=++gpsSession;
+ gpsToggle.classList.add('active');
+ gpsToggle.setAttribute('aria-pressed','true');
+ gpsToggle.textContent='⌖ ПОИСК…';
+ /* чтобы кнопка не зависала на «ПОИСК» */
+ gpsTimer=setTimeout(function(){if(gpsActive&&session===gpsSession&&!gpsMarker)gpsFail('Место не найдено. Проверьте, что на телефоне включено «Местоположение» и Telegram разрешён доступ к нему.');},40000);
+ if(lm)startTelegramGPS(lm,session);else startBrowserGPS();
 }
-document.addEventListener('visibilitychange',function(){
- if(!document.hidden&&gpsActive&&!gpsMarker){stopUserGPS();startUserGPS();}
-});
 gpsToggle.addEventListener('click',function(){
  if(gpsActive)stopUserGPS();else startUserGPS();
 });
