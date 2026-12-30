@@ -377,6 +377,7 @@ window.__statePromise=(function(){try{var t=window.Telegram&&window.Telegram.Web
   Изменить цвет существующей стрелки: нажми на неё, затем выбери нужный цвет.<br><br>  
   Большая точка на кончике меняет длину и направление. Белые точки вдоль стрелки меняют изгиб. Маленькая точка в начале перемещает стрелку целиком.<br><br>  
   Цветные квадратики справа фильтруют стрелки по цвету.<br><br>  
+  Включите GPS в настройках телефона.<br><br>  
   Знаки (светофор, главная дорога, перекрёсток) слева под цветными квадратиками: нажми на знак, затем нажми на карту. Знак можно двигать пальцем. Когда знак выбран, тяни зелёный кружок сверху, чтобы повернуть его, а кружок в углу растягивает размер. ＋ увеличивает его, − уменьшает, ✕ или «УДАЛИТЬ» удаляют.<br><br>  
   Все стрелки сохраняются автоматически.  
  </div>  
@@ -438,38 +439,37 @@ function updateUserGPS(pos){
   map.easeTo({center:[lng,lat],zoom:Math.max(map.getZoom(),17),duration:700});
  }
 }
-let gpsRetryPending=false,gpsRequestInFlight=false;
 function gpsError(err){
  if(!gpsActive)return;
- gpsRequestInFlight=false;
- if(gpsWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(gpsWatchId);gpsWatchId=null;}
- gpsRetryPending=true;
- gpsToggle.textContent='⌖ ОЖИДАНИЕ GPS';
- if(err.code===1){
-  alert('Разрешите доступ к местоположению для GRODNO TAKT в настройках телефона. После возвращения в приложение GPS попробует подключиться снова.');
- }
-}
-function requestGPSPosition(){
- if(!gpsActive||!navigator.geolocation||gpsRequestInFlight)return;
- gpsRequestInFlight=true;
- navigator.geolocation.getCurrentPosition(function(pos){
-  gpsRequestInFlight=false;
-  if(!gpsActive)return;
-  gpsRetryPending=false;updateUserGPS(pos);gpsToggle.textContent='⌖ GPS ВКЛ';
-  if(gpsWatchId===null)gpsWatchId=navigator.geolocation.watchPosition(updateUserGPS,gpsError,{enableHighAccuracy:true,maximumAge:2000,timeout:30000});
- },gpsError,{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+ stopUserGPS();
+ const locationHelp='Проведите пальцем от верхнего края экрана вниз и включите «Местоположение» или «Геолокация» в быстрых настройках телефона. Затем вернитесь в GRODNO TAKT и нажмите кнопку GPS ещё раз. Приложение не может включить GPS телефона самостоятельно.';
+ const message=err.code===1
+  ?'Доступ к геолокации запрещён. Разрешите доступ к местоположению для Telegram или браузера в настройках Android. Если служба геолокации выключена, включите её в быстрых настройках телефона.'
+  :err.code===2
+   ?'Не удалось определить местоположение телефона. Возможно, выключена геолокация или нет сигнала GPS.\n\n'+locationHelp
+   :'Не удалось получить координаты вовремя. Проверьте, включена ли геолокация, и попробуйте ещё раз.\n\n'+locationHelp;
+ alert('GPS НЕ РАБОТАЕТ\n\n'+message);
 }
 function startUserGPS(){
  if(!navigator.geolocation){alert('Геолокация недоступна в этом браузере. Откройте приложение через Telegram или браузер с поддержкой геолокации.');return;}
  if(!window.isSecureContext){alert('Для GPS требуется защищённое HTTPS-соединение.');return;}
- gpsActive=true;gpsFirstFix=true;gpsRetryPending=false;
- gpsToggle.classList.add('active');gpsToggle.setAttribute('aria-pressed','true');gpsToggle.textContent='⌖ ПОИСК…';
- alert('Включите GPS в настройках телефона');
- requestGPSPosition();
+ gpsActive=true;gpsFirstFix=true;
+ gpsToggle.classList.add('active');
+ gpsToggle.setAttribute('aria-pressed','true');
+ gpsToggle.textContent='⌖ ПОИСК…';
+ /* Сначала получаем первую координату — только после этого запускаем постоянное отслеживание. */
+ navigator.geolocation.getCurrentPosition(function(pos){
+  if(!gpsActive)return;
+  updateUserGPS(pos);
+  gpsToggle.textContent='⌖ GPS ВКЛ';
+  gpsWatchId=navigator.geolocation.watchPosition(updateUserGPS,gpsError,{
+   enableHighAccuracy:true,maximumAge:2000,timeout:30000
+  });
+ },gpsError,{enableHighAccuracy:true,maximumAge:0,timeout:30000});
 }
-document.addEventListener('visibilitychange',function(){if(!document.hidden&&gpsActive&&gpsRetryPending)requestGPSPosition();});
-window.addEventListener('focus',function(){if(gpsActive&&gpsRetryPending)requestGPSPosition();});
-gpsToggle.addEventListener('click',function(){if(gpsActive)stopUserGPS();else startUserGPS();});
+gpsToggle.addEventListener('click',function(){
+ if(gpsActive)stopUserGPS();else startUserGPS();
+});
   
 /* ТЕРРИТОРИЯ */  
 let drawing=false,finished=false,maskOn=true,mapReady=false,points=[];  
@@ -1150,10 +1150,10 @@ function setArmed(color){
   
  const buttons={  
   green:'addGreen',red:'addRed',yellow:'addYellow',  
-  blue:'addBlue',pink:'addPink',white:'addWhite'  
- };  
- Object.keys(buttons).forEach(key=>{
-document.getElementById(buttons[key]).classList.toggle('active',color===key);  
+  blue:'addBlue',pink:'addPink',white:'addWhite'
+    };  
+ Object.keys(buttons).forEach(key=>{  
+  document.getElementById(buttons[key]).classList.toggle('active',color===key);  
  });  
   
  if(color){  
