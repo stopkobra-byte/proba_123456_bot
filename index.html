@@ -417,9 +417,14 @@ map.addControl(new maplibregl.NavigationControl(),'bottom-right');
 /* GPS пользователя: включается и выключается отдельной кнопкой */
 const gpsToggle=document.getElementById('gpsToggle');
 let gpsWatchId=null,gpsMarker=null,gpsActive=false,gpsFirstFix=true;
-let gpsTimer=null,gpsSession=0;
+let gpsTimer=null,gpsSession=0,gpsRetry=null;
+/* вернулись из настроек телефона: продолжаем поиск сами */
+function gpsResume(){if(gpsActive&&gpsRetry){const r=gpsRetry;gpsRetry=null;setTimeout(r,800);}}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)gpsResume();});
+if(window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.onEvent)window.Telegram.WebApp.onEvent('activated',gpsResume);
 function stopUserGPS(){
  gpsSession++;
+ gpsRetry=null;
  clearTimeout(gpsTimer);
  if(gpsWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(gpsWatchId);}
  gpsWatchId=null;gpsActive=false;gpsFirstFix=true;
@@ -468,7 +473,7 @@ function startTelegramGPS(lm,session){
    if(!lm.isAccessGranted){
     stopUserGPS();
     alert('Нет доступа к местоположению. Нажмите GPS ещё раз и разрешите доступ в настройках.');
-   }else if(!gpsMarker){gpsFail('Не удалось определить место. Включите «Местоположение» на телефоне и попробуйте снова.');}
+   }else if(!gpsMarker){clearTimeout(gpsTimer);gpsRetry=poll;} /* GPS выключен: ждём без своего окна */
    else{gpsTimer=setTimeout(poll,3000);}
   });
  }
