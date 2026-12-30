@@ -470,8 +470,8 @@ function startUserGPS(){
  }
  /* основной способ: геолокация телефона. Сначала быстрая по сети, затем точная по GPS */
  if(navigator.geolocation){
-  navigator.geolocation.getCurrentPosition(function(p){if(alive()&&!gpsMarker)gpsFix(p);},function(){},{enableHighAccuracy:false,maximumAge:300000,timeout:10000});
-  gpsWatchId=navigator.geolocation.watchPosition(function(p){if(alive())gpsFix(p);},function(e){if(e.code===1)viaTelegram();},{enableHighAccuracy:true,maximumAge:2000,timeout:30000});
+  navigator.geolocation.getCurrentPosition(function(p){if(alive()&&!gpsMarker)gpsFix(p);},function(){},{enableHighAccuracy:false,maximumAge:0,timeout:10000});
+  gpsWatchId=navigator.geolocation.watchPosition(function(p){if(alive())gpsFix(p);},function(e){if(e.code===1)viaTelegram();},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
   gpsFallback=setTimeout(viaTelegram,3000);
  }else viaTelegram();
  gpsTimer=setTimeout(function(){
