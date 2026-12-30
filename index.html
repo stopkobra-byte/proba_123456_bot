@@ -453,6 +453,7 @@ function gpsError(err){
 function startUserGPS(){
  if(!navigator.geolocation){alert('Геолокация недоступна в этом браузере. Откройте приложение через Telegram или браузер с поддержкой геолокации.');return;}
  if(!window.isSecureContext){alert('Для GPS требуется защищённое HTTPS-соединение.');return;}
+ alert('Включите GPS в настройках телефона');
  gpsActive=true;gpsFirstFix=true;
  gpsToggle.classList.add('active');
  gpsToggle.setAttribute('aria-pressed','true');
@@ -1149,9 +1150,9 @@ function setArmed(color){
  document.body.classList.toggle('armed',!!color);  
   
  const buttons={  
-  green:'addGreen',red:'addRed',yellow:'addYellow',  
-  blue:'addBlue',pink:'addPink',white:'addWhite'
-    };  
+  green:'addGreen',red:'addRed',yellow:'addYellow',
+     blue:'addBlue',pink:'addPink',white:'addWhite'  
+ };  
  Object.keys(buttons).forEach(key=>{  
   document.getElementById(buttons[key]).classList.toggle('active',color===key);  
  });  
