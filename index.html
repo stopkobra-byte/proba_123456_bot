@@ -36,6 +36,9 @@ body.readonly #bottomMapActions{display:flex}
 #bottomMapActions button:active{transform:scale(.97)!important}
 #bottomMapActions #gpsToggle.retry{animation:gpsBlink .8s ease-in-out infinite}
 @keyframes gpsBlink{50%{opacity:.35;box-shadow:0 0 0 6px #ffc107}}
+/* обычный пользователь: стрелки и знаки не мешают двигать и увеличивать карту */
+body.readonly .arrow-hit,body.readonly .map-icon,body.readonly .arrow-handle{pointer-events:none!important}
+body.readonly.probe .arrow-hit{pointer-events:stroke!important}
 .gps-user-dot{width:20px;height:20px;border:3px solid #fff;border-radius:50%;background:#1677ff;box-shadow:0 0 0 7px #1677ff35,0 2px 8px #0009}
 
 #gate{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;background:rgba(10,10,10,.96);color:#fff;font-family:system-ui,sans-serif;padding:20px;box-sizing:border-box}
@@ -2009,6 +2012,14 @@ bind('copy',async function(){
   
 /* КЛИК ПО КАРТЕ */  
 map.on('click',function(e){
+ if(READONLY){
+  /* нажатие по стрелке с видео: ищем её под пальцем */
+  document.body.classList.add('probe');
+  const under=document.elementsFromPoint(e.originalEvent.clientX,e.originalEvent.clientY);
+  document.body.classList.remove('probe');
+  const a=arrows.find(x=>x.videoId&&under.includes(x.elHit)&&(!filterOn()||isColorActive(x.color)));
+  if(a){openArrowVideo(a);return}
+ }
  if(armedIcon){placeIcon(e.lngLat);return}
  if(selectedIcon&&!armedColor){selectIcon(null);return}  
  if(drawing&&!finished){  
