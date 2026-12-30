@@ -377,7 +377,6 @@ window.__statePromise=(function(){try{var t=window.Telegram&&window.Telegram.Web
   Изменить цвет существующей стрелки: нажми на неё, затем выбери нужный цвет.<br><br>  
   Большая точка на кончике меняет длину и направление. Белые точки вдоль стрелки меняют изгиб. Маленькая точка в начале перемещает стрелку целиком.<br><br>  
   Цветные квадратики справа фильтруют стрелки по цвету.<br><br>  
-  Включите GPS в настройках телефона.<br><br>  
   Знаки (светофор, главная дорога, перекрёсток) слева под цветными квадратиками: нажми на знак, затем нажми на карту. Знак можно двигать пальцем. Когда знак выбран, тяни зелёный кружок сверху, чтобы повернуть его, а кружок в углу растягивает размер. ＋ увеличивает его, − уменьшает, ✕ или «УДАЛИТЬ» удаляют.<br><br>  
   Все стрелки сохраняются автоматически.  
  </div>  
@@ -442,18 +441,16 @@ function updateUserGPS(pos){
 function gpsError(err){
  if(!gpsActive)return;
  stopUserGPS();
- const locationHelp='Проведите пальцем от верхнего края экрана вниз и включите «Местоположение» или «Геолокация» в быстрых настройках телефона. Затем вернитесь в GRODNO TAKT и нажмите кнопку GPS ещё раз. Приложение не может включить GPS телефона самостоятельно.';
  const message=err.code===1
-  ?'Доступ к геолокации запрещён. Разрешите доступ к местоположению для Telegram или браузера в настройках Android. Если служба геолокации выключена, включите её в быстрых настройках телефона.'
+  ?'Доступ к геолокации запрещён. Разрешите местоположение для Telegram или браузера в настройках Android.'
   :err.code===2
-   ?'Не удалось определить местоположение телефона. Возможно, выключена геолокация или нет сигнала GPS.\n\n'+locationHelp
-   :'Не удалось получить координаты вовремя. Проверьте, включена ли геолокация, и попробуйте ещё раз.\n\n'+locationHelp;
- alert('GPS НЕ РАБОТАЕТ\n\n'+message);
+   ?'Телефон не передаёт местоположение. Включите службу «Местоположение» (GPS) в быстрых настройках Android и попробуйте снова.'
+   :'Не удалось получить координаты вовремя. Включите геолокацию и попробуйте ещё раз.';
+ alert(message);
 }
 function startUserGPS(){
  if(!navigator.geolocation){alert('Геолокация недоступна в этом браузере. Откройте приложение через Telegram или браузер с поддержкой геолокации.');return;}
  if(!window.isSecureContext){alert('Для GPS требуется защищённое HTTPS-соединение.');return;}
- alert('Включите GPS в настройках телефона');
  gpsActive=true;gpsFirstFix=true;
  gpsToggle.classList.add('active');
  gpsToggle.setAttribute('aria-pressed','true');
@@ -1150,10 +1147,10 @@ function setArmed(color){
  document.body.classList.toggle('armed',!!color);  
   
  const buttons={  
-  green:'addGreen',red:'addRed',yellow:'addYellow',
-   blue:'addBlue',pink:'addPink',white:'addWhite'  
- };  
- Object.keys(buttons).forEach(key=>{  
+  green:'addGreen',red:'addRed',yellow:'addYellow',  
+  blue:'addBlue',pink:'addPink',white:'addWhite'  
+ };
+Object.keys(buttons).forEach(key=>{  
   document.getElementById(buttons[key]).classList.toggle('active',color===key);  
  });  
   
